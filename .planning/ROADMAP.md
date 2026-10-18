@@ -10,7 +10,7 @@ The site already books and pays for online sessions in sandbox. This milestone m
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 1: Reliable Payments** - Importable server, payment tests, post-payment retries and admin alerts
+- [x] **Phase 1: Reliable Payments** - Importable server, payment tests, post-payment retries and admin alerts (completed 2026-10-18)
 - [ ] **Phase 2: Practitioners & Booking Choice** - Real practitioner data gating an online/in-person first step
 - [ ] **Phase 3: Secrets & Container Hardening** - Rotated secret, fail-fast env, safe prod flags, non-root allowlisted container
 - [ ] **Phase 4: Content, Cleanup & SEO** - Drafted copy, dead wizard code removed, sitemap/canonical/robots
@@ -30,7 +30,7 @@ The site already books and pays for online sessions in sandbox. This milestone m
   3. The admin receives an email when a paid booking still has no event or email after retries are exhausted
   4. The admin receives an email when a paid booking lands in `conflict`
 
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -102,7 +102,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Reliable Payments | 3/3 | In Progress | - |
+| 1. Reliable Payments | 3/3 | Complete    | 2026-10-18 |
 | 2. Practitioners & Booking Choice | 0/TBD | Not started | - |
 | 3. Secrets & Container Hardening | 0/TBD | Not started | - |
 | 4. Content, Cleanup & SEO | 0/TBD | Not started | - |

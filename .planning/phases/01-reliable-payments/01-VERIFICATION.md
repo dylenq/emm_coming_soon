@@ -3,8 +3,8 @@ phase: 01-reliable-payments
 verified: 2026-10-18T17:00:00Z
 status: passed
 score: 4/4 must-haves verified
-covered_files: [booking-api/calendar.js, booking-api/db.js, booking-api/jobs.js, booking-api/mailer.js, booking-api/server.js]
-covered_digest: "v2:sha256:6bcdc621fa004ad8a5670705a294893ec704641fa705e27d9bba8163afe69659"
+covered_files: [.planning/phases/01-reliable-payments/01-01-PLAN.md, .planning/phases/01-reliable-payments/01-01-SUMMARY.md, .planning/phases/01-reliable-payments/01-02-PLAN.md, .planning/phases/01-reliable-payments/01-02-SUMMARY.md, .planning/phases/01-reliable-payments/01-03-PLAN.md, .planning/phases/01-reliable-payments/01-03-SUMMARY.md, booking-api/calendar.js, booking-api/db.js, booking-api/jobs.js, booking-api/mailer.js, booking-api/server.js, booking-api/testkit.js, js/booking-status.js]
+covered_digest: "v2:sha256:d101055f8166f5b664f80fdb633465a91b3a3a1f049473064227b026dc098381"
 behavior_unverified: 0
 overrides_applied: 0
 ---
