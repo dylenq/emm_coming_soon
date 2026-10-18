@@ -56,6 +56,14 @@ export async function runSweep({ db, handlers, now = Date.now() }) {
     if (!job) return attempted;
     if (!lease.run(now + LEASE_MS, job.id, now).changes) continue; // another sweep owns it
     attempted += 1;
+    // A job whose budget was used up by claims that never reported back (the process died mid-call) is not run again.
+    if (job.attempts >= MAX_ATTEMPTS) {
+      const message = 'attempts used up by interrupted claims';
+      const alert = job.kind.startsWith('admin_alert');
+      console.error(`${alert ? 'ADMIN ALERT GAVE UP:' : 'POST-PAYMENT GAVE UP:'} ${job.kind} booking ${job.booking_id} after ${job.attempts} attempts: ${message}`);
+      finish(db, job, { status: 'gave_up', nextAttempt: job.next_attempt, error: message, now });
+      continue;
+    }
     let failed = false, failure;
     try {
       if (typeof handlers[job.kind] !== 'function') throw new Error('no handler for ' + job.kind);
