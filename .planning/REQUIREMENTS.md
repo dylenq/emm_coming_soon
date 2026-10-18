@@ -21,9 +21,9 @@
 
 ### Payment Reliability
 
-- [ ] **PAY-01**: When the calendar event or confirmation email fails after payment, it is retried until it succeeds or a retry limit is reached
-- [ ] **PAY-02**: The admin receives an email when a paid booking still has no event or email after retries
-- [ ] **PAY-03**: The admin receives an email when a paid booking lands in `conflict`
+- [x] **PAY-01**: When the calendar event or confirmation email fails after payment, it is retried until it succeeds or a retry limit is reached
+- [x] **PAY-02**: The admin receives an email when a paid booking still has no event or email after retries
+- [x] **PAY-03**: The admin receives an email when a paid booking lands in `conflict`
 
 ### Secrets & Config
 
@@ -35,7 +35,7 @@
 ### Tests
 
 - [x] **TEST-01**: `server.js` can be imported by tests without starting to listen
-- [ ] **TEST-02**: Automated tests cover PayHere notify: valid payment, bad signature, wrong amount, expired hold / conflict
+- [x] **TEST-02**: Automated tests cover PayHere notify: valid payment, bad signature, wrong amount, expired hold / conflict
 - [ ] **TEST-03**: Automated tests cover booking creation and slot queries, including online-bookable gating
 
 ### Content & Cleanup
@@ -87,15 +87,15 @@
 | DATA-01 | Phase 2 | Pending |
 | DATA-02 | Phase 2 | Pending |
 | DATA-03 | Phase 2 | Pending |
-| PAY-01 | Phase 1 | Pending |
-| PAY-02 | Phase 1 | Pending |
-| PAY-03 | Phase 1 | Pending |
+| PAY-01 | Phase 1 | Complete |
+| PAY-02 | Phase 1 | Complete |
+| PAY-03 | Phase 1 | Complete |
 | SEC-01 | Phase 3 | Pending |
 | SEC-02 | Phase 3 | Pending |
 | SEC-03 | Phase 3 | Pending |
 | SEC-04 | Phase 3 | Pending |
 | TEST-01 | Phase 1 | Complete |
-| TEST-02 | Phase 1 | Pending |
+| TEST-02 | Phase 1 | Complete |
 | TEST-03 | Phase 2 | Pending |
 | SITE-01 | Phase 4 | Pending |
 | SITE-02 | Phase 4 | Pending |

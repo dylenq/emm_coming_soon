@@ -30,7 +30,7 @@ The site already books and pays for online sessions in sandbox. This milestone m
   3. The admin receives an email when a paid booking still has no event or email after retries are exhausted
   4. The admin receives an email when a paid booking lands in `conflict`
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -38,7 +38,7 @@ Plans:
 - [x] 01-02-PLAN.md — Idempotent Google Calendar event call, confirmation / conflict / admin-alert emails that fail loudly, confirmation-page copy and env comments
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 01-03-PLAN.md — Retry-engine proof (schedule, boundaries, concurrency, durability), admin alerts for exhausted work and conflicts, HTTP-level conflict and outage tests
+- [x] 01-03-PLAN.md — Retry-engine proof (schedule, boundaries, concurrency, durability), admin alerts for exhausted work and conflicts, HTTP-level conflict and outage tests
 
 ### Phase 2: Practitioners & Booking Choice
 
@@ -102,7 +102,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Reliable Payments | 2/3 | In Progress | - |
+| 1. Reliable Payments | 3/3 | In Progress | - |
 | 2. Practitioners & Booking Choice | 0/TBD | Not started | - |
 | 3. Secrets & Container Hardening | 0/TBD | Not started | - |
 | 4. Content, Cleanup & SEO | 0/TBD | Not started | - |

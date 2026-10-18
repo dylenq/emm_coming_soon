@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Reliable Payments
-status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-10-18T16:08:54.139Z"
+status: verifying
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-10-18T16:14:42.198Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 01 execution started
-state_head: 6b6212d1e6d64ff9ec9cc1ee32b2d5b48b2eff11
+state_head: a41b62dd896d9c2c16eadcfe1ae46923b91b6e2d
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 
 Phase: 01 (Reliable Payments) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-18 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 12 min | 2 tasks | 5 files |
 | Phase 01 P02 | 10 min | 3 tasks | 6 files |
+| Phase 01 P03 | 15 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Plan 01-01: a verified PayHere success callback claims pending, expired and failed bookings; replays for paid or conflict bookings claim nothing (D-12, D-03)
 - [Phase 01]: Plan 01-01: server.js is importable via createApp({db,catalog,env,calendar,mailer,onWorkQueued}) returning {app,sweep}; listen, DB open and sweep start sit behind an import.meta.main guard (D-10, TEST-01)
 - [Phase 01]: Calendar 403 rate limits treated as transient; SMTP timeouts added via connection URL unless operator-set
+- [Phase 01]: Jobs whose attempts reach MAX_ATTEMPTS via interrupted claims are given up at claim time; one admin_alert_incomplete per booking queued atomically in finish
 
 ### Pending Todos
 
@@ -94,6 +96,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T16:08:54.128Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-10-18T16:14:42.187Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
