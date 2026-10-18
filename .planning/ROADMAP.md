@@ -30,11 +30,11 @@ The site already books and pays for online sessions in sandbox. This milestone m
   3. The admin receives an email when a paid booking still has no event or email after retries are exhausted
   4. The admin receives an email when a paid booking lands in `conflict`
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 01-01-PLAN.md — Tracer: importable `createApp`, persisted jobs table and sweep, signed notify to paid booking to event and confirmation, plus the PayHere notify test matrix
+- [x] 01-01-PLAN.md — Tracer: importable `createApp`, persisted jobs table and sweep, signed notify to paid booking to event and confirmation, plus the PayHere notify test matrix
 - [ ] 01-02-PLAN.md — Idempotent Google Calendar event call, confirmation / conflict / admin-alert emails that fail loudly, confirmation-page copy and env comments
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -102,7 +102,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Reliable Payments | 0/TBD | Not started | - |
+| 1. Reliable Payments | 1/3 | In Progress | - |
 | 2. Practitioners & Booking Choice | 0/TBD | Not started | - |
 | 3. Secrets & Container Hardening | 0/TBD | Not started | - |
 | 4. Content, Cleanup & SEO | 0/TBD | Not started | - |

@@ -34,7 +34,7 @@
 
 ### Tests
 
-- [ ] **TEST-01**: `server.js` can be imported by tests without starting to listen
+- [x] **TEST-01**: `server.js` can be imported by tests without starting to listen
 - [ ] **TEST-02**: Automated tests cover PayHere notify: valid payment, bad signature, wrong amount, expired hold / conflict
 - [ ] **TEST-03**: Automated tests cover booking creation and slot queries, including online-bookable gating
 
@@ -94,7 +94,7 @@
 | SEC-02 | Phase 3 | Pending |
 | SEC-03 | Phase 3 | Pending |
 | SEC-04 | Phase 3 | Pending |
-| TEST-01 | Phase 1 | Pending |
+| TEST-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Pending |
 | TEST-03 | Phase 2 | Pending |
 | SITE-01 | Phase 4 | Pending |
