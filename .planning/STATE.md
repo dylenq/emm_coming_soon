@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Practitioners & Booking Choice
 status: planning
-stopped_at: Phase 01 complete, ready to plan Phase 2
-last_updated: "2026-10-18T16:19:11.195Z"
+stopped_at: Phase 2 context gathered
+last_updated: "2026-10-18T16:57:27.232Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: "0b75035a6a34a2cd7caf3f6c871458203e83b1b1"
+state_head: 7289009acfd3406c24d0534d1b2b6e8e91ece3b9
 progress:
   total_phases: 5
   completed_phases: 1
@@ -96,6 +96,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T16:14:42.187Z
-Stopped at: Phase 01 complete, ready to plan Phase 2
-Resume file: None
+Last session: 2026-10-18T16:57:27.216Z
+Stopped at: Phase 2 context gathered
+Resume file: .planning/phases/02-practitioners-booking-choice/02-CONTEXT.md
