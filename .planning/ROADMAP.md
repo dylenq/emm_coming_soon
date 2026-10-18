@@ -53,8 +53,19 @@ Plans:
   4. The catalog holds real name, hours, session types, LKR prices, calendar ID and optional doc.lk URL for each practitioner whose data is available, and a checklist shows what is still missing per practitioner
   5. Automated tests cover booking creation and slot queries, including online-bookable gating
 
-**Plans**: TBD
+**Plans**: 0/4 plans complete
 **UI hint**: yes
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md — Tracer: the server decides what each practitioner offers (real-data rule, 403 gate on slots and bookings, catalog flags, Book button hidden when neither option exists) plus the TEST-03 slot, booking and gate tests
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-02-PLAN.md — "Online or in-person?" choice step in the booking modal: Online continues into the existing flow, In person opens doc.lk, Back, single-option states
+- [ ] 02-03-PLAN.md — Honest placeholder flags in catalog.json, real-catalog guard tests, the check-catalog command and the generated per-practitioner data checklist
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-04-PLAN.md — Checkpoint: the owner supplies the real practitioner data that exists; apply it exactly and regenerate the checklist
 
 ### Phase 3: Secrets & Container Hardening
 
@@ -103,7 +114,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Reliable Payments | 3/3 | Complete    | 2026-10-18 |
-| 2. Practitioners & Booking Choice | 0/TBD | Not started | - |
+| 2. Practitioners & Booking Choice | 0/4 | Planned | - |
 | 3. Secrets & Container Hardening | 0/TBD | Not started | - |
 | 4. Content, Cleanup & SEO | 0/TBD | Not started | - |
 | 5. Launch | 0/TBD | Not started | - |
