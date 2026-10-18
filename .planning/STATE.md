@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 2
+current_phase: 02
 current_phase_name: Practitioners & Booking Choice
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-10-18T19:35:12.255Z"
-last_activity: 2026-10-18
-last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: 7985ac861a1ccf763dfed3106ac536dfed854b8f
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-10-18T19:58:05.966Z"
+last_activity: 2026-10-19
+last_activity_desc: Phase 02 execution started
+state_head: eabcd625772d47d4c1489976cb2c293cf660b903
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 7
-  completed_plans: 3
+  completed_plans: 4
   percent: 20
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-18)
 
 **Core value:** A client can book and pay for an online session with a real practitioner and reliably receive a confirmed calendar slot with a Meet link — or, for an in-person visit, get sent to the right doc.lk page.
-**Current focus:** Phase 01 — Reliable Payments
+**Current focus:** Phase 02 — Practitioners & Booking Choice
 
 ## Current Position
 
-Phase: 2 (Practitioners & Booking Choice) — READY TO EXECUTE
-Plan: Not started
+Phase: 02 (Practitioners & Booking Choice) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
-Last activity: 2026-10-18 — Phase 01 complete, transitioned to Phase 2
+Last activity: 2026-10-19 — Phase 02 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -59,6 +59,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 01 P01 | 12 min | 2 tasks | 5 files |
 | Phase 01 P02 | 10 min | 3 tasks | 6 files |
 | Phase 01 P03 | 15 min | 3 tasks | 3 files |
+| Phase 02 P01 | 14 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,12 @@ Recent decisions affecting current work:
 - [Phase 01]: Plan 01-01: server.js is importable via createApp({db,catalog,env,calendar,mailer,onWorkQueued}) returning {app,sweep}; listen, DB open and sweep start sit behind an import.meta.main guard (D-10, TEST-01)
 - [Phase 01]: Calendar 403 rate limits treated as transient; SMTP timeouts added via connection URL unless operator-set
 - [Phase 01]: Jobs whose attempts reach MAX_ATTEMPTS via interrupted claims are given up at claim time; one admin_alert_incomplete per booking queued atomically in finish
+- [Phase 02]: Plan 02-01: practitioners.js is the only definition of online-bookable; the slot and booking gate, the /api/catalog flags and the start-up warnings all derive from it so they cannot drift (DATA-02)
+- [Phase 02]: Plan 02-01: a gated practitioner answers 403 on GET /api/slots and POST /api/bookings from one hook at the top of openSlots, before any calendar call; unknown or inherited ids are 400 via Object.hasOwn and POST no longer returns a misleading 409 for an unknown practitioner (BOOK-05, TEST-03)
+- [Phase 02]: Plan 02-01: GET /api/catalog is a publicEntry whitelist (id, name, online, inPerson, docUrl, sessions); sessions is empty unless online and docUrl is only an https link on doc.lk or a subdomain (BOOK-04)
+- [Phase 02]: Plan 02-01: an optional per-practitioner placeholder list in catalog.json flags fields as not real yet; an unknown name or a non-list fails closed (DATA-02)
+- [Phase 02]: Plan 02-01: Book buttons use data-book and are hidden with style.display when a practitioner has neither option; they stay visible with an alert if the catalog cannot load (BOOK-05)
+- [Phase 02]: Plan 02-01: the gate lives only in openSlots; jobs.js and the notify route are unchanged so already-paid bookings still get their calendar event and confirmation email
 
 ### Pending Todos
 
@@ -96,6 +103,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T16:57:27.216Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-practitioners-booking-choice/02-CONTEXT.md
+Last session: 2026-10-18T19:57:58.641Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

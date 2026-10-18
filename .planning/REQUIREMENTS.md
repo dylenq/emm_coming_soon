@@ -16,7 +16,7 @@
 ### Practitioner Data
 
 - [ ] **DATA-01**: The catalog holds each practitioner's real name, hours, session types, LKR prices, calendar ID and optional doc.lk URL
-- [ ] **DATA-02**: The server marks a practitioner online-bookable only when all required fields are real (no placeholder calendar IDs or flagged placeholder values)
+- [x] **DATA-02**: The server marks a practitioner online-bookable only when all required fields are real (no placeholder calendar IDs or flagged placeholder values)
 - [ ] **DATA-03**: A fill-in template/checklist lists, per practitioner, which data is still missing
 
 ### Payment Reliability
@@ -36,7 +36,7 @@
 
 - [x] **TEST-01**: `server.js` can be imported by tests without starting to listen
 - [x] **TEST-02**: Automated tests cover PayHere notify: valid payment, bad signature, wrong amount, expired hold / conflict
-- [ ] **TEST-03**: Automated tests cover booking creation and slot queries, including online-bookable gating
+- [x] **TEST-03**: Automated tests cover booking creation and slot queries, including online-bookable gating
 
 ### Content & Cleanup
 
@@ -85,7 +85,7 @@
 | BOOK-04 | Phase 2 | Pending |
 | BOOK-05 | Phase 2 | Pending |
 | DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
+| DATA-02 | Phase 2 | Complete |
 | DATA-03 | Phase 2 | Pending |
 | PAY-01 | Phase 1 | Complete |
 | PAY-02 | Phase 1 | Complete |
@@ -96,7 +96,7 @@
 | SEC-04 | Phase 3 | Pending |
 | TEST-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Complete |
-| TEST-03 | Phase 2 | Pending |
+| TEST-03 | Phase 2 | Complete |
 | SITE-01 | Phase 4 | Pending |
 | SITE-02 | Phase 4 | Pending |
 | SEO-01 | Phase 4 | Pending |
