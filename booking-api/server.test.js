@@ -378,3 +378,77 @@ test('success after a failure callback, slot taken -> conflict, never ignored (D
   assert.ok(logged(spy, 'PAID BOOKING CONFLICT: late'));
   assert.equal((await (await get('/api/bookings/late')).json()).status, 'conflict');
 });
+
+// ---- Conflict and outage paths through the real notify route (plan 01-03) ----
+
+const CONFLICT_PAIR = [{ kind: 'conflict_email', status: 'pending' }, { kind: 'admin_alert_conflict', status: 'pending' }];
+
+test('late payment through the notify route -> conflict -> sweep sends the client email and the admin alert once', async (t) => {
+  const { db, sweep, stubs, notify } = await start(t);
+  const spy = t.mock.method(console, 'error', () => {});
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'late', { holdExpires: lapsed(), ...OVERLAP });
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+  assert.deepEqual(jobs(db, 'late'), CONFLICT_PAIR);
+  assert.equal(stubs.calls.sendConflict.length + stubs.calls.sendAdminAlert.length, 0);
+  assert.ok(logged(spy, 'PAID BOOKING CONFLICT: late'));
+  await sweep();
+  assert.equal(stubs.calls.sendConflict.length, 1);
+  assert.equal(stubs.calls.sendConflict[0].to, 'ana@x.lk');
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.equal(stubs.calls.sendAdminAlert[0].reason, 'conflict');
+  assert.equal(stubs.calls.sendAdminAlert[0].booking.id, 'late');
+  assert.equal(stubs.calls.createEvent.length, 0);
+  assert.equal(stubs.calls.sendConfirmation.length, 0);
+  assert.deepEqual(jobs(db, 'late'), [{ kind: 'conflict_email', status: 'done' }, { kind: 'admin_alert_conflict', status: 'done' }]);
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  await sweep();
+  assert.equal(stubs.calls.sendConflict.length, 1);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+});
+
+test('calendar outage through the notify route -> link-less confirmation and one admin alert after retries', async (t) => {
+  const { db, sweep, stubs, notify } = await start(t);
+  t.mock.method(console, 'error', () => {});
+  stubs.failures.createEvent = Infinity;
+  addBooking(db, 'b1');
+  assert.equal((await notify()).status, 200);
+  assert.equal(status(db, 'b1'), 'paid');
+  const base = Date.now();
+  for (let m = 0; m <= 180; m += 1) await sweep(base + m * 60e3);
+  assert.equal(stubs.calls.createEvent.length, 6);
+  assert.equal(stubs.calls.sendConfirmation.length, 1);
+  assert.equal(stubs.calls.sendConfirmation[0].meetLink, null);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.equal(stubs.calls.sendAdminAlert[0].reason, 'incomplete');
+  assert.deepEqual(stubs.calls.sendAdminAlert[0].missing, ['calendar_event']);
+  assert.deepEqual(jobs(db, 'b1'), [
+    { kind: 'calendar_event', status: 'gave_up' },
+    { kind: 'confirmation_email', status: 'done' },
+    { kind: 'admin_alert_incomplete', status: 'done' },
+  ]);
+});
+
+test('late payment on an expired or a previously failed booking -> conflict -> one client email and one admin alert each (D-12)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const variant of ['expired', 'failed']) {
+    const { db, sweep, stubs, notify } = await start(t);
+    addBooking(db, 'taken', { status: 'paid', ...SLOT });
+    addBooking(db, 'late', { status: variant, holdExpires: lapsed(), ...OVERLAP });
+    assert.equal((await notify({ order_id: 'late' })).status, 200, variant);
+    assert.equal(status(db, 'late'), 'conflict', variant);
+    assert.deepEqual(jobs(db, 'late'), CONFLICT_PAIR, variant);
+    await sweep();
+    assert.equal(stubs.calls.sendConflict.length, 1, variant);
+    assert.equal(stubs.calls.sendConflict[0].to, 'ana@x.lk', variant);
+    assert.equal(stubs.calls.sendAdminAlert.length, 1, variant);
+    assert.equal(stubs.calls.sendAdminAlert[0].reason, 'conflict', variant);
+    assert.equal(stubs.calls.sendAdminAlert[0].booking.id, 'late', variant);
+    assert.equal(stubs.calls.createEvent.length, 0, variant);
+    assert.equal(stubs.calls.sendConfirmation.length, 0, variant);
+    assert.equal((await notify({ order_id: 'late' })).status, 200, variant);
+    await sweep();
+    assert.equal(stubs.calls.sendConflict.length + stubs.calls.sendAdminAlert.length, 2, variant);
+  }
+});
