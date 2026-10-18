@@ -222,7 +222,7 @@ None - no external service configuration required.
 
 - FOUND: booking-api/db.js, booking-api/jobs.js, booking-api/server.js, booking-api/testkit.js, booking-api/server.test.js
 - FOUND commits: fb3e13f, c14730b (`git log --all --grep=01-01` returns both)
-- Plan verification on committed HEAD c14730b: `npm --prefix booking-api test` exit 0 (27 tests, 0 failures); `npm --prefix booking-api test -- server.test.js` exit 0 (19 tests); dependency list unchanged (`cors,express,googleapis,nodemailer`)
+- Plan verification on committed HEAD c14730b: `npm --prefix booking-api test` exit 0 (27 tests, all passing); `npm --prefix booking-api test -- server.test.js` exit 0 (19 tests, all passing); dependency list unchanged (`cors,express,googleapis,nodemailer`)
 - All `<acceptance_criteria>` for both tasks re-run and passing
 
 ---
