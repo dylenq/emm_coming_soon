@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Practitioners & Booking Choice
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-10-18T20:17:39.633Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-10-18T20:32:57.645Z"
 last_activity: 2026-10-19
 last_activity_desc: Phase 02 execution started
-state_head: 70a015e09af9f1e1c1230747c4b1a8df48bdd9e3
+state_head: fd429910ac6f9e93109849d42c100ba302d276c0
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 6
   percent: 20
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 ## Current Position
 
 Phase: 02 (Practitioners & Booking Choice) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-10-19 — Phase 02 execution started
 
@@ -61,6 +61,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 01 P03 | 15 min | 3 tasks | 3 files |
 | Phase 02 P01 | 14 min | 3 tasks | 8 files |
 | Phase 02 P02 | 13 min | 2 tasks | 4 files |
+| Phase 02 P03 | 11 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,10 @@ Recent decisions affecting current work:
 - [Phase 02]: Plan 02-02: Back and every fresh Online choice run resetOnlineFields (first session type, no date, slot, price or error) and keep name, email, phone and notes; a fresh open still calls form.reset() (D-04)
 - [Phase 02]: Plan 02-02: catalog text is rendered with textContent and created option elements only, and booking-ui.test.js fails if any catalog string reaches innerHTML (T-02-10)
 - [Phase 02]: Plan 02-02: each slot request is tagged and only the latest may draw, and Back supersedes any request in flight, so a slow answer cannot repopulate a cleared form
+- [Phase 02]: Plan 02-03: all five practitioners, including the first one that holds a personal test calendar, list calendarId, hours and prices under placeholder, so none is online-bookable until the owner puts a real value in and deletes its name from that list; reopening the staging practitioner is a one-line edit for the plan 02-04 checkpoint (DATA-01)
+- [Phase 02]: Plan 02-03: check-catalog.js and the committed CHECKLIST.md are built from catalogReport, the rule behind the server gate, and print ids, names and field names only because planning files are served over HTTP until Phase 3; regenerate the checklist with node booking-api/check-catalog.js --markdown redirected into CHECKLIST.md after every catalog edit (DATA-03)
+- [Phase 02]: Plan 02-03: catalog.test.js guards the real catalog file (slug ids, sessions object, priced first session, known placeholder names, vetted docUrl, REPLACE ids never bookable, clean note) and proves that GET /api/catalog holds no calendar ID read from the file at run time (DATA-01)
+- [Phase 02]: Plan 02-03: two practitioners sharing one usable calendar ID are a warning in the report and the checklist, not a block; REPLACE placeholders and flagged calendars do not warn (DATA-03)
 
 ### Pending Todos
 
@@ -109,6 +114,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T20:17:39.618Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-10-18T20:32:48.286Z
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None

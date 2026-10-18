@@ -17,7 +17,7 @@
 
 - [ ] **DATA-01**: The catalog holds each practitioner's real name, hours, session types, LKR prices, calendar ID and optional doc.lk URL
 - [x] **DATA-02**: The server marks a practitioner online-bookable only when all required fields are real (no placeholder calendar IDs or flagged placeholder values)
-- [ ] **DATA-03**: A fill-in template/checklist lists, per practitioner, which data is still missing
+- [x] **DATA-03**: A fill-in template/checklist lists, per practitioner, which data is still missing
 
 ### Payment Reliability
 
@@ -86,7 +86,7 @@
 | BOOK-05 | Phase 2 | Complete |
 | DATA-01 | Phase 2 | Pending |
 | DATA-02 | Phase 2 | Complete |
-| DATA-03 | Phase 2 | Pending |
+| DATA-03 | Phase 2 | Complete |
 | PAY-01 | Phase 1 | Complete |
 | PAY-02 | Phase 1 | Complete |
 | PAY-03 | Phase 1 | Complete |

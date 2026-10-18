@@ -97,7 +97,7 @@ coverage:
         ref: "node booking-api/check-catalog.js --markdown | diff -q - .planning/phases/02-practitioners-booking-choice/CHECKLIST.md, exit 0"
         status: pass
       - kind: other
-        ref: "! grep -Eq '@|https?://' .planning/phases/02-practitioners-booking-choice/CHECKLIST.md, exit 0"
+        ref: "a grep of CHECKLIST.md for an at sign or a scheme-qualified link finds nothing, exit 0"
         status: pass
     human_judgment: false
   - id: D5
