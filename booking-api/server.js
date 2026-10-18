@@ -10,9 +10,11 @@ import * as realCalendar from './calendar.js';
 import { checkoutHash, checkoutUrl, fmtAmount, verifyNotify } from './payhere.js';
 import * as realMailer from './mailer.js';
 import { validateContact, rateLimiter, EMAIL_RE } from './contact.js';
+import { isOnlineBookable, publicEntry, catalogWarnings } from './practitioners.js';
 import { enqueuePostPayment, createHandlers, runSweep, startSweep } from './jobs.js';
 
 const HOLD_MS = 10 * 60e3;
+const UNAVAILABLE = 'Online booking is not available for this practitioner';
 
 export function loadCatalog() {
   return JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url))).professionals;
@@ -35,15 +37,20 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
     db.prepare(`UPDATE bookings SET status='expired' WHERE status='pending' AND hold_expires < ?`).run(Date.now());
 
   app.get('/api/catalog', (_req, res) => {
-    res.json(Object.entries(catalog).map(([id, p]) => ({
-      id, name: p.name,
-      sessions: Object.entries(p.sessions).map(([sid, s]) => ({ id: sid, label: s.label, minutes: s.minutes, priceLKR: s.priceLKR })),
-    })));
+    res.json(Object.entries(catalog).map(([id, p]) => publicEntry(id, p)));
   });
 
+  // Inherited names such as constructor or __proto__ are not practitioners.
+  const entry = (id) => (Object.hasOwn(catalog, id) ? catalog[id] : undefined);
+
   async function openSlots(proId, typeId, date) {
-    const pro = catalog[proId], type = pro?.sessions[typeId];
-    if (!type || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const pro = entry(proId);
+    if (!pro || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    // This single hook gates both GET /api/slots and POST /api/bookings. It sits before any calendar call, so a
+    // practitioner whose data is incomplete or still a placeholder never reaches Google or PayHere.
+    if (!isOnlineBookable(pro)) return { unavailable: true };
+    const type = Object.hasOwn(pro.sessions, typeId) ? pro.sessions[typeId] : undefined;
+    if (!type) return null;
     const from = toIso(date, '00:00'), to = new Date(from.getTime() + 24 * 3600e3);
     const busy = await calendar.freeBusy(pro.calendarId, from.toISOString(), to.toISOString());
     releaseExpired();
@@ -56,6 +63,7 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
     try {
       const r = await openSlots(req.query.pro, req.query.type, req.query.date);
       if (!r) return res.status(400).json({ error: 'Invalid request' });
+      if (r.unavailable) return res.status(403).json({ error: UNAVAILABLE });
       res.json({ slots: r.slots });
     } catch (e) { console.error(e); res.status(502).json({ error: 'Calendar unavailable' }); }
   });
@@ -69,7 +77,9 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
       const startIso = startDate.toISOString();
       const date = startDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
       const r = await openSlots(proId, typeId, date);
-      if (!r || !r.slots.includes(startIso)) return res.status(409).json({ error: 'That time is no longer available' });
+      if (!r) return res.status(400).json({ error: 'Invalid request' });
+      if (r.unavailable) return res.status(403).json({ error: UNAVAILABLE });
+      if (!r.slots.includes(startIso)) return res.status(409).json({ error: 'That time is no longer available' });
       const endIso = new Date(new Date(startIso).getTime() + r.type.minutes * 60e3).toISOString();
       const id = crypto.randomUUID();
       // re-check inside a transaction so two clients cannot grab the same slot
@@ -166,8 +176,11 @@ const isEntry = import.meta.main ?? (process.argv[1] ? realpathSync(process.argv
 if (isEntry) {
   const env = process.env;
   const db = openDb(env.DB_PATH || './bookings.db');
+  const catalog = loadCatalog();
   let sweeper;
-  const { app, sweep } = createApp({ db, env, onWorkQueued: () => sweeper?.kick() });
+  const { app, sweep } = createApp({ db, catalog, env, onWorkQueued: () => sweeper?.kick() });
+  // Answers "why is there no Book button" from the container logs: practitioner ids and field names only, never values.
+  for (const line of catalogWarnings(catalog)) console.warn(line);
   sweeper = startSweep(sweep); // resumes work a previous process left queued
   app.listen(env.PORT || 3000, () => console.log('booking-api listening'));
 }

@@ -17,6 +17,12 @@
     return body
   }
 
+  // One cached fetch shared by the page-load button gating and the modal. It re-fetches until a load succeeds.
+  async function loadCatalog() {
+    if (!catalog.length) catalog = await api("/api/catalog")
+    return catalog
+  }
+
   function currentType() {
     return pro?.sessions.find((s) => s.id === $("bk-type").value)
   }
@@ -52,10 +58,10 @@
 
   window.openBookingModal = async function (proId) {
     setError("")
-    try { if (!catalog.length) catalog = await api("/api/catalog") }
-    catch { alert("Online booking is temporarily unavailable. Please contact us."); return }
+    try { await loadCatalog() }
+    catch { alert("Booking is temporarily unavailable. Please contact us."); return }
     pro = catalog.find((p) => p.id === proId)
-    if (!pro) return
+    if (!pro || !pro.online) return // until the choice step exists, only an online-bookable practitioner opens the form
     $("modal-title").textContent = `Book a session with ${pro.name}`
     $("bk-type").innerHTML = pro.sessions.map((s) => `<option value="${s.id}">${s.label}</option>`).join("")
     form.reset(); $("bk-slots").innerHTML = '<p class="bk-hint">Choose a date to see available times.</p>'
@@ -64,6 +70,23 @@
     slot = null; showPrice()
     const m = $("booking-modal"); m.style.display = "block"; document.body.style.overflow = "hidden"
     $("bk-type").focus()
+  }
+
+  // Each Book button carries data-book="<practitioner id>" and its click is bound here, not inline in the page.
+  function bindBookButtons() {
+    document.querySelectorAll("[data-book]").forEach((btn) => {
+      btn.addEventListener("click", () => window.openBookingModal(btn.getAttribute("data-book")))
+    })
+  }
+
+  // Hide the Book button of a practitioner with neither option (style.display, because .btn sets display and beats
+  // [hidden]). If the catalog cannot be loaded the buttons stay visible, so a click still reaches the alert above.
+  async function gateBookButtons() {
+    try { await loadCatalog() } catch { return }
+    document.querySelectorAll("[data-book]").forEach((btn) => {
+      const p = catalog.find((x) => x.id === btn.getAttribute("data-book"))
+      if (!p || (!p.online && !p.inPerson)) btn.style.display = "none"
+    })
   }
 
   // Returning from PayHere via Back restores the page from cache with the button still disabled
@@ -97,4 +120,7 @@
       if (err.status === 409) loadSlots()
     }
   })
+
+  bindBookButtons()
+  gateBookButtons()
 })()
