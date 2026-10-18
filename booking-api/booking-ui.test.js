@@ -412,6 +412,48 @@ test('choice step: reopening after a close or an In person choice starts again o
   assert.equal(page.el(FORM_ID).style.display, 'none');
 });
 
+// A fetch that serves the catalog at once but answers each /api/slots request only when answers[date] settles.
+const ONLINE_ENTRY = { id: 'x', name: 'X', online: true, inPerson: false, docUrl: null, sessions: [{ id: 's', label: 'S (60 min)', minutes: 60, priceLKR: 4000 }] };
+function slowSlots(answers) {
+  return async (path) => {
+    if (!path.startsWith('/api/slots')) return { ok: true, json: async () => [ONLINE_ENTRY] };
+    const slots = await answers[new URL(path, 'http://x.test').searchParams.get('date')];
+    return { ok: true, json: async () => ({ slots }) };
+  };
+}
+
+test('choice step: a slot list that arrives after Back is ignored (D-04)', async () => {
+  let release;
+  const late = new Promise((resolve) => { release = () => resolve(['2030-01-07T03:30:00.000Z']); });
+  const page = makePage({ buttonIds: ['x'], fetchImpl: slowSlots({ '2030-01-07': late }) });
+  await page.open('x');
+  await page.el('bk-choice-online').click();
+  page.el('bk-date').value = '2030-01-07';
+  const inFlight = page.el('bk-date').fire('change'); // the slot request is still out
+  await page.el('bk-back').click();
+  await page.el('bk-choice-online').click();
+  release();
+  await inFlight;
+  assert.equal(page.el('bk-slots').children.length, 0, 'a superseded slot list repopulated the cleared form');
+  assert.equal(page.el('bk-date').value, '');
+});
+
+test('choice step: when two slot requests overlap, only the latest answer is shown', async () => {
+  let release;
+  const slow = new Promise((resolve) => { release = () => resolve(['2030-01-07T03:30:00.000Z']); });
+  const page = makePage({ buttonIds: ['x'], fetchImpl: slowSlots({ '2030-01-07': slow, '2030-01-08': ['2030-01-08T04:30:00.000Z'] }) });
+  await page.open('x');
+  await page.el('bk-choice-online').click();
+  page.el('bk-date').value = '2030-01-07';
+  const first = page.el('bk-date').fire('change');
+  page.el('bk-date').value = '2030-01-08';
+  await page.el('bk-date').fire('change');
+  release();
+  await first;
+  // 2030-01-08 04:30 UTC is 10:00 in Sri Lanka; the slow answer for the 7th would read 09:00.
+  assert.deepEqual(page.el('bk-slots').children.map((c) => c.textContent), ['10:00']);
+});
+
 test('markup: the choice cards are keyboard-operable radio buttons in a labelled radiogroup, with icons hidden from assistive technology', () => {
   // The opening tag of the element that carries the given id.
   const tagOf = (id) => new RegExp(`<[a-z][^>]*\\bid="${id}"[^>]*>`).exec(PAGE_HTML)?.[0];

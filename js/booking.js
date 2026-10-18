@@ -5,7 +5,7 @@
   const form = $("booking-form-v2")
   if (!form) return
 
-  let catalog = [], pro = null, slot = null, opener = null // opener: the Book button that opened the modal
+  let catalog = [], pro = null, slot = null, opener = null, slotRequest = 0 // opener: the Book button that opened the modal
 
   const money = (n) => `LKR ${Number(n).toLocaleString("en-US")}`
   const setError = (m) => { $("bk-error").textContent = m || "" }
@@ -36,11 +36,13 @@
 
   async function loadSlots() {
     slot = null
+    const request = ++slotRequest // only the latest request may draw: a newer one, or Back, supersedes a slow answer
     const box = $("bk-slots"), date = $("bk-date").value
     if (!date || !currentType()) return
     box.innerHTML = '<p class="bk-hint">Checking availability…</p>'
     try {
       const { slots } = await api(`/api/slots?pro=${pro.id}&type=${$("bk-type").value}&date=${date}`)
+      if (request !== slotRequest) return
       if (!slots.length) { box.innerHTML = '<p class="bk-hint">No times available that day. Try another date.</p>'; return }
       box.innerHTML = ""
       for (const iso of slots) {
@@ -54,6 +56,7 @@
         box.appendChild(b)
       }
     } catch {
+      if (request !== slotRequest) return
       box.innerHTML = '<p class="bk-hint">Could not load times. Please try again shortly.</p>'
     }
   }
@@ -69,6 +72,7 @@
   // A blank online form: first session type, no date, no slot, no error. The client's own details are left alone.
   function resetOnlineFields() {
     slot = null
+    slotRequest += 1 // a slot list still on its way must not repopulate the cleared form
     setError("")
     $("bk-date").value = ""
     const types = $("bk-type")
