@@ -20,19 +20,54 @@ export async function freeBusy(calendarId, timeMin, timeMax) {
   return (r.data.calendars?.[calendarId]?.busy ?? []).map((b) => ({ start: new Date(b.start), end: new Date(b.end) }));
 }
 
-export async function createEvent({ calendarId, summary, description, start, end, bookingId }) {
-  if (process.env.DEV_FAKE_CALENDAR) return { eventId: 'dev-' + bookingId, meetLink: 'https://meet.google.com/dev-fake' }
-  const body = { summary, description, start: { dateTime: start }, end: { dateTime: end } };
+// Every Calendar request must time out far below the 10-minute job lease in jobs.js, so a hung call fails instead of lingering.
+const REQUEST_TIMEOUT_MS = 60e3;
+const REQUEST_OPTIONS = { timeout: REQUEST_TIMEOUT_MS };
+const RATE_LIMIT_REASONS = ['rateLimitExceeded', 'userRateLimitExceeded'];
+
+// gaxios sets status from the HTTP response; code carries system codes (ECONNRESET) or Google's numeric code.
+function httpStatus(e) {
+  if (e?.status !== undefined) return e.status;
+  if (e?.response?.status !== undefined) return e.response.status;
+  if (Number.isInteger(e?.code) && e.code >= 100) return e.code;
+  return undefined;
+}
+function apiReason(e) {
+  return e?.errors?.[0]?.reason ?? e?.response?.data?.error?.errors?.[0]?.reason;
+}
+// Transient: no HTTP status (timeouts, resets), 408, 429, 5xx, or a 403 rate limit. These are retried by the sweep.
+function isTransient(e) {
+  const s = httpStatus(e);
+  if (s === undefined || s === 408 || s === 429 || s >= 500) return true;
+  return s === 403 && RATE_LIMIT_REASONS.includes(apiReason(e));
+}
+
+// Idempotent per booking: the event id is the booking UUID without dashes (valid base32hex), so retries hit the same event.
+export async function createEvent({ calendarId, summary, description, start, end, bookingId }, deps = {}) {
+  if (process.env.DEV_FAKE_CALENDAR) return { eventId: 'dev-' + bookingId, meetLink: 'https://meet.google.com/dev-fake' };
+  const cal = deps.cal ?? client();
+  const eventId = bookingId.replaceAll('-', '');
+  const body = { id: eventId, summary, description, start: { dateTime: start }, end: { dateTime: end } };
+  const existing = () => cal.events.get({ calendarId, eventId }, REQUEST_OPTIONS);
   let r;
   try {
-    r = await client().events.insert({
+    r = await cal.events.insert({
       calendarId, conferenceDataVersion: 1,
       requestBody: { ...body, conferenceData: { createRequest: { requestId: bookingId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } },
-    });
+    }, REQUEST_OPTIONS);
   } catch (e) {
-    // Service accounts on personal Gmail calendars cannot create Meet links; still book the slot.
-    console.warn('Meet link not created, creating plain event:', e.message);
-    r = await client().events.insert({ calendarId, requestBody: body });
+    if (httpStatus(e) === 409) r = await existing();
+    else if (isTransient(e)) throw e;
+    else {
+      // Assumption (unverified without the live API): a calendar that cannot create Meet links answers with a non-transient 4xx.
+      console.warn('Meet link not created, creating plain event:', e.message);
+      try {
+        r = await cal.events.insert({ calendarId, requestBody: body }, REQUEST_OPTIONS);
+      } catch (e2) {
+        if (httpStatus(e2) === 409) r = await existing();
+        else throw e2;
+      }
+    }
   }
   return { eventId: r.data.id, meetLink: r.data.hangoutLink ?? null };
 }
