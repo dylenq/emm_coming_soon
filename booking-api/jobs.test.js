@@ -228,3 +228,160 @@ test('startSweep runs immediately, on the interval and stops on request', async 
   assert.ok(lines.some((l) => l.startsWith('SWEEP ERROR:') && l.includes('sync boom')));
   assert.ok(lines.some((l) => l.startsWith('SWEEP ERROR:') && l.includes('async boom')));
 });
+
+// ---- Admin alerts and conflict handling ----
+
+const alertRows = (db, id) => db.prepare(`SELECT kind, status FROM jobs WHERE booking_id = ? AND kind LIKE 'admin_alert%'`).all(id).map((r) => ({ ...r }));
+
+test('event never succeeds: link-less confirmation, then exactly one alert naming the event', async (t) => {
+  quiet(t);
+  const { db, stubs, sweep } = setup();
+  queue(db);
+  stubs.failures.createEvent = Infinity;
+  await drain(sweep);
+  assert.equal(stubs.calls.createEvent.length, 6);
+  assert.equal(stubs.calls.sendConfirmation.length, 1);
+  assert.equal(stubs.calls.sendConfirmation[0].meetLink, null);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  const a = stubs.calls.sendAdminAlert[0];
+  assert.equal(a.reason, 'incomplete');
+  assert.deepEqual(a.missing, ['calendar_event']);
+  assert.equal(a.meetLink, null);
+  assert.deepEqual(a.booking, BOOKING);
+  assert.deepEqual(alertRows(db, 'b1'), [{ kind: 'admin_alert_incomplete', status: 'done' }]);
+  await sweep(T0 + DAY);
+  await sweep(T0 + 2 * DAY);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+});
+
+test('email never succeeds: one alert naming the confirmation and carrying the Meet link', async (t) => {
+  quiet(t);
+  const { db, stubs, sweep } = setup();
+  queue(db);
+  stubs.failures.sendConfirmation = Infinity;
+  await drain(sweep);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.deepEqual(stubs.calls.sendAdminAlert[0].missing, ['confirmation_email']);
+  assert.equal(stubs.calls.sendAdminAlert[0].meetLink, 'https://meet.example/b1');
+  assert.equal(stubs.calls.createEvent.length, 1);
+});
+
+test('both steps give up: one alert names both', async (t) => {
+  quiet(t);
+  const { db, stubs, sweep } = setup();
+  queue(db);
+  stubs.failures.createEvent = Infinity;
+  stubs.failures.sendConfirmation = Infinity;
+  await drain(sweep, 240);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.deepEqual(stubs.calls.sendAdminAlert[0].missing, ['calendar_event', 'confirmation_email']);
+  assert.equal(stubs.calls.sendAdminAlert[0].meetLink, null);
+});
+
+test('everything succeeds: no alert', async () => {
+  const { db, stubs, sweep } = setup();
+  queue(db);
+  await drain(sweep);
+  assert.equal(stubs.calls.sendAdminAlert.length, 0);
+  assert.deepEqual(alertRows(db, 'b1'), []);
+});
+
+test('conflict: one client email and one admin alert, no calendar or confirmation work', async () => {
+  const { db, stubs, sweep } = setup();
+  addBooking(db, 'late', { status: 'conflict' });
+  assert.equal(enqueuePostPayment(db, 'late', 'conflict', T0), 2);
+  await drain(sweep);
+  assert.equal(stubs.calls.sendConflict.length, 1);
+  assert.deepEqual(stubs.calls.sendConflict[0], { to: 'ana@x.lk', name: 'Ana', proName: 'Nimethri Gunasekara', label: 'Online session (60 min)', startIso: '2026-12-07T04:30:00.000Z' });
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.equal(stubs.calls.sendAdminAlert[0].reason, 'conflict');
+  assert.equal(stubs.calls.sendAdminAlert[0].booking.id, 'late');
+  assert.equal(stubs.calls.createEvent.length, 0);
+  assert.equal(stubs.calls.sendConfirmation.length, 0);
+  assert.deepEqual(allJobs(db, 'late').map((r) => r.status), ['done', 'done']);
+});
+
+test('failing alert is retried with an ERROR line per failure, then given up loudly', async (t) => {
+  const spy = quiet(t);
+  const a = setup();
+  addBooking(a.db, 'late', { status: 'conflict' });
+  enqueuePostPayment(a.db, 'late', 'conflict', T0);
+  a.stubs.failures.sendAdminAlert = 2;
+  await drain(a.sweep);
+  assert.equal(a.stubs.calls.sendAdminAlert.length, 3);
+  assert.equal(errorLines(spy).filter((l) => l.includes('ADMIN ALERT FAILED:') && l.includes('late')).length, 2);
+  assert.equal(jobOf(a.db, 'late', 'admin_alert_conflict').status, 'done');
+
+  spy.mock.resetCalls();
+  const b = setup();
+  addBooking(b.db, 'late', { status: 'conflict' });
+  enqueuePostPayment(b.db, 'late', 'conflict', T0);
+  b.stubs.failures.sendAdminAlert = Infinity;
+  await drain(b.sweep, 240);
+  assert.deepEqual(jobOf(b.db, 'late', 'admin_alert_conflict'), { kind: 'admin_alert_conflict', status: 'gave_up', attempts: 6 });
+  assert.equal(errorLines(spy).filter((l) => l.includes('ADMIN ALERT FAILED:')).length, MAX_ATTEMPTS);
+  const gaveUp = errorLines(spy).filter((l) => l.includes('ADMIN ALERT GAVE UP:'));
+  assert.equal(gaveUp.length, 1);
+  assert.ok(gaveUp[0].includes('late'));
+  assert.equal(b.stubs.calls.sendConflict.length, 1);
+});
+
+test('alert payload never carries session notes', async (t) => {
+  quiet(t);
+  const { db, stubs, sweep } = setup();
+  queue(db, 'b1', { notes: 'SENSITIVE-NOTE' });
+  stubs.failures.createEvent = Infinity;
+  await drain(sweep);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.ok(!JSON.stringify(stubs.calls.sendAdminAlert).includes('SENSITIVE-NOTE'));
+  assert.ok(!('notes' in stubs.calls.sendAdminAlert[0].booking));
+});
+
+test('event created without a Meet link: link-less confirmation, then exactly one alert naming the missing link (D-13)', async () => {
+  const { db, stubs, sweep } = setup();
+  stubs.noMeetLink = true;
+  queue(db);
+  await drain(sweep);
+  assert.equal(stubs.calls.createEvent.length, 1);
+  const row = db.prepare('SELECT event_id, meet_link FROM bookings WHERE id = ?').get('b1');
+  assert.equal(row.event_id, 'ev-b1');
+  assert.equal(row.meet_link, null);
+  assert.equal(stubs.calls.sendConfirmation.length, 1);
+  assert.equal(stubs.calls.sendConfirmation[0].meetLink, null);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  const a = stubs.calls.sendAdminAlert[0];
+  assert.equal(a.reason, 'incomplete');
+  assert.deepEqual(a.missing, ['meet_link']);
+  assert.equal(a.meetLink, null);
+  assert.deepEqual(a.booking, BOOKING);
+  assert.deepEqual(allJobs(db, 'b1').map((r) => [r.kind, r.status]), [['calendar_event', 'done'], ['confirmation_email', 'done'], ['admin_alert_incomplete', 'done']]);
+  await sweep(T0 + DAY);
+  await sweep(T0 + 2 * DAY);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+});
+
+test('no Meet link and a confirmation that gives up: one alert names both and nothing is alerted twice (D-13, D-07a)', async (t) => {
+  quiet(t);
+  const { db, stubs, sweep } = setup();
+  stubs.noMeetLink = true;
+  stubs.failures.sendConfirmation = Infinity;
+  queue(db);
+  await drain(sweep, 240);
+  assert.equal(stubs.calls.sendConfirmation.length, MAX_ATTEMPTS);
+  assert.equal(stubs.calls.sendAdminAlert.length, 1);
+  assert.deepEqual(stubs.calls.sendAdminAlert[0].missing, ['confirmation_email', 'meet_link']);
+  assert.equal(stubs.calls.sendAdminAlert[0].meetLink, null);
+  assert.equal(alertRows(db, 'b1').length, 1);
+});
+
+test('the alert for a missing Meet link is retried and logged like any alert (D-13, D-08)', async (t) => {
+  const spy = quiet(t);
+  const { db, stubs, sweep } = setup();
+  stubs.noMeetLink = true;
+  stubs.failures.sendAdminAlert = 2;
+  queue(db);
+  await drain(sweep);
+  assert.equal(stubs.calls.sendAdminAlert.length, 3);
+  assert.equal(errorLines(spy).filter((l) => l.includes('ADMIN ALERT FAILED:') && l.includes('b1')).length, 2);
+  assert.equal(jobOf(db, 'b1', 'admin_alert_incomplete').status, 'done');
+});
