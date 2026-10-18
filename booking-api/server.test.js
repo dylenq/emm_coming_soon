@@ -8,6 +8,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspect } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb } from './db.js';
 import { createApp, loadCatalog } from './server.js';
@@ -41,6 +42,15 @@ async function start(t) {
 // node:sqlite rows have a null prototype, so copy them into plain objects before deepEqual.
 const status = (db, id) => db.prepare('SELECT status FROM bookings WHERE id=?').get(id)?.status;
 const jobs = (db, id) => db.prepare('SELECT kind, status FROM jobs WHERE booking_id=? ORDER BY id').all(id).map((r) => ({ ...r }));
+const jobCount = (db) => db.prepare('SELECT COUNT(*) AS n FROM jobs').get().n;
+const PENDING_PAIR = [{ kind: 'calendar_event', status: 'pending' }, { kind: 'confirmation_email', status: 'pending' }];
+
+// Default slot is 04:30-05:30Z; OVERLAP shares 30 minutes with it. Each test builds its own app and database.
+const SLOT = { start: '2026-12-07T04:30:00.000Z', end: '2026-12-07T05:30:00.000Z' };
+const OVERLAP = { start: '2026-12-07T05:00:00.000Z', end: '2026-12-07T06:00:00.000Z' };
+const lapsed = () => Date.now() - 1000;
+// True when some console.error call logged text containing `text` as its first argument.
+const logged = (spy, text) => spy.mock.calls.some((c) => String(c.arguments[0]).includes(text));
 
 // Resolves with a port that was free a moment ago (bind to 0, read it, release it).
 function freePort() {
@@ -179,4 +189,192 @@ test('entry module: node server.js opens DB_PATH, resumes queued work on boot, l
   await until(() => done('kick1'), 8000, () => stderr);
   const kicked = await (await fetch(base + '/api/bookings/kick1')).json();
   assert.equal(kicked.status, 'paid');
+});
+
+// ---- PayHere notify matrix (TEST-02, D-11, D-12) ----
+
+test('bad signature -> 400, booking untouched, nothing queued', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'b2');
+  assert.equal((await notify({ order_id: 'b2', md5sig: 'DEADBEEF' })).status, 400);
+  assert.equal(status(db, 'b2'), 'pending');
+  assert.deepEqual(jobs(db, 'b2'), []);
+});
+
+test('validly signed notify for another merchant or an unknown order -> 400', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'b1');
+  // signed() signs with the overridden values, so only the merchant check and the booking lookup can reject these
+  assert.equal((await notify({ merchant_id: 'M2' })).status, 400);
+  assert.equal((await notify({ order_id: 'nope' })).status, 400);
+  assert.equal(status(db, 'b1'), 'pending');
+  assert.deepEqual(jobs(db, 'b1'), []);
+  assert.equal(jobCount(db), 0);
+});
+
+test('wrong amount or currency (validly signed) -> 400', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'b1');
+  // Precision contract: payhere_amount must equal Number(amount).toFixed(2) as an exact string.
+  const wrong = [{ payhere_amount: '1.00' }, { payhere_amount: '3999.99' }, { payhere_amount: '4000.0' }, { payhere_currency: 'USD' }];
+  for (const overrides of wrong) {
+    const label = JSON.stringify(overrides);
+    assert.equal((await notify(overrides)).status, 400, label);
+    assert.equal(status(db, 'b1'), 'pending', label);
+    assert.deepEqual(jobs(db, 'b1'), [], label);
+  }
+});
+
+test('status_code 0 keeps the booking pending and -2 marks it failed, nothing queued', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'b1');
+  assert.equal((await notify({ status_code: '0' })).status, 200);
+  assert.equal(status(db, 'b1'), 'pending');
+  assert.equal((await notify({ status_code: '-2' })).status, 200);
+  assert.equal(status(db, 'b1'), 'failed');
+  assert.deepEqual(jobs(db, 'b1'), []);
+});
+
+test('hold lapsed and slot taken by a paid booking -> conflict', async (t) => {
+  const { db, notify, get } = await start(t);
+  const spy = t.mock.method(console, 'error', () => {});
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'late', { holdExpires: lapsed(), ...OVERLAP }); // 30 minutes of overlap
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+  assert.ok(logged(spy, 'PAID BOOKING CONFLICT: late'));
+  assert.equal((await (await get('/api/bookings/late')).json()).status, 'conflict');
+});
+
+test('hold lapsed but slot still free -> paid', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'b1', { holdExpires: lapsed() });
+  assert.equal((await notify()).status, 200);
+  assert.equal(status(db, 'b1'), 'paid');
+  assert.deepEqual(jobs(db, 'b1'), PENDING_PAIR);
+});
+
+test('adjacent slot: a paid booking ending exactly when this one starts does not conflict', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'next', { holdExpires: lapsed(), start: '2026-12-07T05:30:00.000Z', end: '2026-12-07T06:30:00.000Z' });
+  assert.equal((await notify({ order_id: 'next' })).status, 200);
+  assert.equal(status(db, 'next'), 'paid');
+});
+
+test('one minute of overlap -> conflict', async (t) => {
+  const { db, notify } = await start(t);
+  t.mock.method(console, 'error', () => {});
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'late', { holdExpires: lapsed(), start: '2026-12-07T05:29:00.000Z', end: '2026-12-07T06:29:00.000Z' });
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+});
+
+test('duplicate notify is idempotent', async (t) => {
+  const { db, sweep, stubs, notify } = await start(t);
+  addBooking(db, 'b1');
+  assert.equal((await notify()).status, 200);
+  assert.equal((await notify()).status, 200);
+  assert.equal(status(db, 'b1'), 'paid');
+  assert.deepEqual(jobs(db, 'b1'), PENDING_PAIR); // exactly the two original rows
+  await sweep();
+  assert.equal((await notify()).status, 200);
+  await sweep();
+  assert.equal(stubs.calls.createEvent.length, 1);
+  assert.equal(stubs.calls.sendConfirmation.length, 1);
+  assert.equal(jobCount(db), 2);
+});
+
+test('a replayed success callback for a conflict booking claims nothing (claim guard, D-03)', async (t) => {
+  const { db, notify } = await start(t);
+  const spy = t.mock.method(console, 'error', () => {});
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'late', { holdExpires: lapsed(), ...OVERLAP });
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+  const queued = jobs(db, 'late');
+  // Even once the blocking booking is gone, a replay must not re-decide the outcome: only the status guard
+  // on the claim stops it (the unique job key alone would still hide a double-queue).
+  db.prepare(`UPDATE bookings SET status='failed' WHERE id='taken'`).run();
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+  assert.deepEqual(jobs(db, 'late'), queued);
+  assert.equal(spy.mock.calls.filter((c) => String(c.arguments[0]).includes('PAID BOOKING CONFLICT: late')).length, 1);
+});
+
+test('booking status endpoint exposes only status, start and meetLink', async (t) => {
+  const { db, sweep, notify, get } = await start(t);
+  addBooking(db, 'b1');
+  assert.equal((await notify()).status, 200);
+  await sweep();
+  const res = await get('/api/bookings/b1');
+  assert.equal(res.status, 200);
+  // job internals, attempt counts and error text must never leak through this public route
+  assert.deepEqual(Object.keys(await res.json()).sort(), ['meetLink', 'start', 'status']);
+  assert.equal((await get('/api/bookings/unknown')).status, 404);
+});
+
+test('a failing calendar call is logged by message only and never leaks request credentials', async (t) => {
+  const { db, sweep, stubs, notify } = await start(t);
+  // googleapis and gaxios errors carry request config that can include credentials (T-01-04)
+  stubs.calendar.createEvent = async () => {
+    throw Object.assign(new Error('calendar down'), { config: { headers: { Authorization: 'Bearer SECRET-TOKEN-123' } } });
+  };
+  const spy = t.mock.method(console, 'error', () => {});
+  addBooking(db, 'b1');
+  assert.equal((await notify()).status, 200);
+  await sweep();
+  const text = spy.mock.calls.map((c) => c.arguments.map((a) => inspect(a, { depth: 6 })).join(' ')).join('\n');
+  assert.ok(text.includes('POST-PAYMENT STEP FAILED: calendar_event booking b1'), text);
+  assert.ok(text.includes('calendar down'), text);
+  assert.ok(!text.includes('SECRET-TOKEN-123'), 'a credential reached the logs');
+  const job = { ...db.prepare(`SELECT attempts, status, last_error FROM jobs WHERE booking_id='b1' AND kind='calendar_event'`).get() };
+  assert.deepEqual(job, { attempts: 1, status: 'pending', last_error: 'calendar down' });
+  assert.equal(stubs.calls.sendConfirmation.length, 0); // the confirmation waits for the event step
+});
+
+test('expired status (as written by the slot sweep) and slot taken -> conflict', async (t) => {
+  const { db, notify } = await start(t);
+  const spy = t.mock.method(console, 'error', () => {});
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'late', { status: 'expired', holdExpires: lapsed(), ...OVERLAP });
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+  assert.ok(logged(spy, 'PAID BOOKING CONFLICT: late'));
+});
+
+test('expired status and slot still free -> paid', async (t) => {
+  const { db, notify } = await start(t);
+  addBooking(db, 'b1', { status: 'expired', holdExpires: lapsed() });
+  assert.equal((await notify()).status, 200);
+  assert.equal(status(db, 'b1'), 'paid');
+  assert.deepEqual(jobs(db, 'b1'), PENDING_PAIR);
+});
+
+test('success after a failure callback, slot free -> paid with the normal work (D-12)', async (t) => {
+  const { db, sweep, stubs, notify } = await start(t);
+  addBooking(db, 'b1');
+  assert.equal((await notify({ status_code: '-2' })).status, 200);
+  assert.equal(status(db, 'b1'), 'failed');
+  assert.deepEqual(jobs(db, 'b1'), []);
+  assert.equal((await notify()).status, 200);
+  assert.equal(status(db, 'b1'), 'paid');
+  assert.deepEqual(jobs(db, 'b1'), PENDING_PAIR);
+  await sweep();
+  assert.equal(stubs.calls.createEvent.length, 1);
+  assert.equal(stubs.calls.sendConfirmation.length, 1);
+});
+
+test('success after a failure callback, slot taken -> conflict, never ignored (D-12)', async (t) => {
+  const { db, notify, get } = await start(t);
+  const spy = t.mock.method(console, 'error', () => {});
+  addBooking(db, 'taken', { status: 'paid', ...SLOT });
+  addBooking(db, 'late', { ...OVERLAP }); // live hold
+  assert.equal((await notify({ order_id: 'late', status_code: '-2' })).status, 200);
+  assert.equal(status(db, 'late'), 'failed');
+  assert.equal((await notify({ order_id: 'late' })).status, 200);
+  assert.equal(status(db, 'late'), 'conflict');
+  assert.ok(logged(spy, 'PAID BOOKING CONFLICT: late'));
+  assert.equal((await (await get('/api/bookings/late')).json()).status, 'conflict');
 });

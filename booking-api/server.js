@@ -113,6 +113,9 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
     }
     // Claim the booking in one transaction (idempotent: only the first successful callback queues the
     // post-payment work). If the hold lapsed and someone else took the slot before this payment landed, flag it.
+    // A booking an earlier failure callback marked failed (e.g. the client retried the card on the same
+    // checkout) is claimed the same way as one whose hold lapsed, so a verified success is never ignored (D-12).
+    // Only a duplicate callback for a booking that is already paid or conflict claims nothing.
     // The queued jobs commit together with the status change, and any throw rolls both back and answers 500
     // so PayHere re-sends the callback.
     let outcome;
@@ -121,7 +124,7 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
       const clash = db.prepare(`SELECT id FROM bookings WHERE pro=? AND id<>? AND start < ? AND end > ? AND (status='paid' OR (status='pending' AND hold_expires >= ?))`)
         .get(bk.pro, bk.id, bk.end, bk.start, Date.now());
       outcome = clash ? 'conflict' : 'paid';
-      const claimed = db.prepare(`UPDATE bookings SET status=? WHERE id=? AND status IN ('pending','expired')`).run(outcome, bk.id).changes;
+      const claimed = db.prepare(`UPDATE bookings SET status=? WHERE id=? AND status IN ('pending','expired','failed')`).run(outcome, bk.id).changes;
       if (claimed) enqueuePostPayment(db, bk.id, outcome);
       db.exec('COMMIT');
       if (!claimed) outcome = null;
