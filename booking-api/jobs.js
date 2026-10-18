@@ -23,18 +23,32 @@ export function enqueue(db, bookingId, kind, now = Date.now()) {
 // Queues the work a payment outcome needs. The event goes first: the sweep takes the lowest due id first.
 // Returns the number of rows newly inserted.
 export function enqueuePostPayment(db, bookingId, outcome, now = Date.now()) {
-  const kinds = outcome === 'paid' ? ['calendar_event', 'confirmation_email'] : [];
+  const kinds = outcome === 'paid' ? ['calendar_event', 'confirmation_email']
+    : outcome === 'conflict' ? ['conflict_email', 'admin_alert_conflict'] : [];
   let added = 0;
   for (const kind of kinds) if (enqueue(db, bookingId, kind, now)) added += 1;
   return added;
 }
 
-// One UPDATE in its own short transaction (no await inside, shared connection), shaped like the notify claim
-// so a later plan can add a second statement atomically.
-function finish(db, job, { status, nextAttempt, error }) {
+// Queues the single admin alert once both steps are finished and one gave up, or the event exists without a
+// Meet link (D-07a, D-13). Waiting for both steps means the one alert names everything that needs manual action.
+// UNIQUE (booking_id, kind) keeps it to one alert per booking.
+function alertIfIncomplete(db, bookingId, now) {
+  const state = {};
+  for (const r of db.prepare(`SELECT kind, status FROM jobs WHERE booking_id = ? AND kind IN ('calendar_event','confirmation_email')`).all(bookingId)) state[r.kind] = r.status;
+  const ev = state.calendar_event, mail = state.confirmation_email;
+  if (!ev || !mail || ev === 'pending' || mail === 'pending') return;
+  const noLink = ev === 'done' && !db.prepare('SELECT meet_link FROM bookings WHERE id = ?').get(bookingId)?.meet_link;
+  if (ev === 'gave_up' || mail === 'gave_up' || noLink) enqueue(db, bookingId, 'admin_alert_incomplete', now);
+}
+
+// One UPDATE in its own short transaction (no await inside, shared connection); when a step settles, the
+// alert decision commits atomically with it so a crash cannot lose the alert.
+function finish(db, job, { status, nextAttempt, error, now = Date.now() }) {
   db.exec('BEGIN IMMEDIATE');
   try {
     db.prepare('UPDATE jobs SET status = ?, next_attempt = ?, last_error = ? WHERE id = ?').run(status, nextAttempt, error, job.id);
+    if (status !== 'pending' && (job.kind === 'calendar_event' || job.kind === 'confirmation_email')) alertIfIncomplete(db, job.booking_id, now);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
@@ -109,7 +123,39 @@ export function createHandlers({ db, catalog, calendar, mailer }) {
     if (!pro || !type) throw new Error(`catalog entry missing for ${bk.pro}/${bk.type}`);
     return { bk, pro, type };
   };
+  // Explicit field list so session notes can never reach an alert (T-01-18); fallbacks keep it buildable
+  // if a catalog entry was removed since the booking.
+  const describe = (bk, pro, type) => ({
+    id: bk.id, name: bk.name, email: bk.email, phone: bk.phone,
+    proName: pro?.name ?? bk.pro, label: type?.label ?? bk.type, startIso: bk.start,
+  });
+  const lookup = (bookingId) => {
+    const bk = db.prepare('SELECT * FROM bookings WHERE id = ?').get(bookingId);
+    if (!bk) throw new Error('booking not found');
+    const pro = catalog[bk.pro];
+    return { bk, pro, type: pro?.sessions?.[bk.type] };
+  };
   return {
+    async conflict_email(bookingId) {
+      const { bk, pro, type } = lookup(bookingId);
+      const d = describe(bk, pro, type);
+      await mailer.sendConflict({ to: bk.email, name: bk.name, proName: d.proName, label: d.label, startIso: d.startIso });
+    },
+    async admin_alert_conflict(bookingId) {
+      const { bk, pro, type } = lookup(bookingId);
+      await mailer.sendAdminAlert({ reason: 'conflict', booking: describe(bk, pro, type) });
+    },
+    // missing is computed when the handler runs, so the one alert reflects the final state of both steps.
+    async admin_alert_incomplete(bookingId) {
+      const { bk, pro, type } = lookup(bookingId);
+      const status = (kind) => db.prepare('SELECT status FROM jobs WHERE booking_id = ? AND kind = ?').get(bookingId, kind)?.status;
+      const missing = [];
+      if (status('calendar_event') === 'gave_up') missing.push('calendar_event');
+      if (status('confirmation_email') === 'gave_up') missing.push('confirmation_email');
+      if (status('calendar_event') === 'done' && !bk.meet_link) missing.push('meet_link');
+      if (!missing.length) throw new Error('no incomplete step recorded');
+      await mailer.sendAdminAlert({ reason: 'incomplete', booking: describe(bk, pro, type), missing, meetLink: bk.meet_link ?? null });
+    },
     async calendar_event(bookingId) {
       const { bk, pro, type } = load(bookingId);
       if (bk.event_id) return; // event state lives in bookings.event_id; also covers a crash between create and mark-done
