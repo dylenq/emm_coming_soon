@@ -13,7 +13,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb } from './db.js';
 import { createApp, loadCatalog } from './server.js';
 import { enqueuePostPayment } from './jobs.js';
-import { CATALOG, addBooking, makeStubs } from './testkit.js';
+import { checkoutHash } from './payhere.js';
+import { CATALOG, MIXED_CATALOG, addBooking, makeStubs, nextWeekday } from './testkit.js';
 
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex').toUpperCase();
 const ENV = { PAYHERE_MERCHANT_ID: 'M1', PAYHERE_MERCHANT_SECRET: 'sec', SITE_ORIGIN: 'http://site.test', API_BASE_URL: 'http://api.test' };
@@ -26,17 +27,23 @@ function signed(overrides = {}) {
 }
 
 // A fresh app per test: in-memory database, stubbed calendar and mail, listening on an ephemeral port.
-async function start(t) {
+// Pass { catalog } to serve a different catalog than CATALOG.
+async function start(t, { catalog = CATALOG } = {}) {
   const db = openDb(':memory:');
   const stubs = makeStubs();
-  const { app, sweep } = createApp({ db, catalog: CATALOG, env: ENV, calendar: stubs.calendar, mailer: stubs.mailer });
+  const { app, sweep } = createApp({ db, catalog, env: ENV, calendar: stubs.calendar, mailer: stubs.mailer });
   const server = app.listen(0);
   await once(server, 'listening');
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}`;
   const notify = (overrides = {}) => fetch(`${base}/api/payhere/notify`, { method: 'POST', body: new URLSearchParams(signed(overrides)) }); // urlencoded, as PayHere sends
   const get = (path) => fetch(base + path);
-  return { db, sweep, stubs, notify, get };
+  const post = (path, body) => fetch(base + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { db, sweep, stubs, notify, get, post };
 }
 
 // node:sqlite rows have a null prototype, so copy them into plain objects before deepEqual.
@@ -73,6 +80,19 @@ async function until(fn, ms, note = () => '') {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
+
+// Helpers for the slot, booking and gate tests (TEST-03). Dates are computed, never hard-coded: the HTTP layer has no
+// clock, so a fixed date silently returns no slots once it is in the past. MONDAY is fixed once per run so one test
+// cannot straddle midnight and see two different Mondays.
+const MONDAY = nextWeekday(1);
+const monday = () => MONDAY;
+const iso = (date, hhmm) => new Date(`${date}T${hhmm}:00+05:30`).toISOString();
+const GOOD = { name: 'Ana Perera', email: 'ana@x.lk', phone: '0771234567' };
+const book = (post, over = {}) => post('/api/bookings', { pro: 'nimethri', type: 'mindfulness-60', start: iso(monday(), '09:00'), ...GOOD, ...over });
+const bookingCount = (db) => db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n;
+const GATED = 'Online booking is not available for this practitioner';
+// The session id to ask for: the practitioner's first one, or a plausible one when it has none.
+const firstType = (pro) => Object.keys(pro.sessions)[0] ?? 'mindfulness-60';
 
 test('importing server.js neither listens nor opens a database', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'emm-import-'));
@@ -451,4 +471,295 @@ test('late payment on an expired or a previously failed booking -> conflict -> o
     await sweep();
     assert.equal(stubs.calls.sendConflict.length + stubs.calls.sendAdminAlert.length, 2, variant);
   }
+});
+
+// ---- GET /api/catalog: the public shape (plan 02-01, DATA-02, BOOK-04, BOOK-05) ----
+
+test('GET /api/catalog lists every practitioner with the public keys only and the right flags', async (t) => {
+  const { get } = await start(t, { catalog: MIXED_CATALOG });
+  const res = await get('/api/catalog');
+  assert.equal(res.status, 200);
+  const entries = await res.json();
+  assert.deepEqual(entries.map((e) => e.id), Object.keys(MIXED_CATALOG));
+  for (const e of entries) assert.deepEqual(Object.keys(e).sort(), ['docUrl', 'id', 'inPerson', 'name', 'online', 'sessions'], e.id);
+  const flags = Object.fromEntries(entries.map((e) => [e.id, [e.online, e.inPerson]]));
+  assert.deepEqual(flags, {
+    both: [true, true], 'online-only': [true, false], 'in-person-only': [false, true],
+    neither: [false, false], flagged: [false, false], 'no-sessions': [false, false],
+  });
+  const by = Object.fromEntries(entries.map((e) => [e.id, e]));
+  assert.equal(by.both.docUrl, 'https://doc.lk/fixture/both');
+  assert.equal(by['online-only'].docUrl, null);
+  assert.equal(by['in-person-only'].docUrl, 'https://www.doc.lk/fixture/in-person');
+  assert.equal(by.neither.docUrl, null);
+  for (const e of entries) {
+    if (e.online) assert.deepEqual(e.sessions, [{ id: 'mindfulness-60', label: 'Online session (60 min)', minutes: 60, priceLKR: 4000 }], e.id);
+    else assert.deepEqual(e.sessions, [], e.id);
+  }
+});
+
+test('GET /api/catalog never contains calendar IDs, hours, buffer or notice settings', async (t) => {
+  const { get } = await start(t, { catalog: MIXED_CATALOG });
+  const text = await (await get('/api/catalog')).text();
+  for (const secret of ['example.test', 'REPLACE', 'bufferMin', 'minNoticeHours', '"hours"', 'calendarId', 'placeholder']) {
+    assert.ok(!text.includes(secret), `the public catalog contains ${secret}`);
+  }
+});
+
+test('GET /api/catalog keeps catalog order, passes non-ASCII names through and answers [] for an empty catalog', async (t) => {
+  const base = CATALOG.nimethri;
+  const two = {
+    zed: { ...base, name: 'Zed', sessions: { 'zeta-30': { label: 'Short (30 min)', minutes: 30, priceLKR: 2000 }, 'alpha-60': base.sessions['mindfulness-60'] } },
+    abe: { ...base, name: 'Dr. José ගුණසේකර' },
+  };
+  const first = await start(t, { catalog: two });
+  const entries = await (await first.get('/api/catalog')).json();
+  assert.deepEqual(entries.map((e) => e.id), ['zed', 'abe']); // catalog order, not alphabetical
+  assert.deepEqual(entries[0].sessions.map((s) => s.id), ['zeta-30', 'alpha-60']); // and each practitioner's session order
+  assert.equal(entries[1].name, 'Dr. José ගුණසේකර');
+  const empty = await start(t, { catalog: {} });
+  const res = await empty.get('/api/catalog');
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), []);
+});
+
+test('online flag matches the slots gate for every fixture practitioner', async (t) => {
+  const { get } = await start(t, { catalog: MIXED_CATALOG });
+  const entries = await (await get('/api/catalog')).json();
+  for (const e of entries) {
+    const res = await get(`/api/slots?pro=${e.id}&type=${firstType(MIXED_CATALOG[e.id])}&date=${monday()}`);
+    assert.equal(res.status, e.online ? 200 : 403, e.id);
+  }
+});
+
+// ---- GET /api/slots (TEST-03) ----
+
+test('GET /api/slots for a bookable Monday returns 30-minute steps from opening to the last start that fits', async (t) => {
+  const { get, stubs } = await start(t);
+  const day = monday();
+  const res = await get(`/api/slots?pro=nimethri&type=mindfulness-60&date=${day}`);
+  assert.equal(res.status, 200);
+  const { slots } = await res.json();
+  assert.equal(slots.length, 15);
+  assert.equal(slots[0], iso(day, '09:00'));
+  assert.equal(slots.at(-1), iso(day, '16:00')); // a 60-minute session starting at 16:00 ends exactly at the 17:00 close
+  for (let i = 1; i < slots.length; i += 1) assert.equal(new Date(slots[i]) - new Date(slots[i - 1]), 30 * 60e3, `slot ${i}`);
+  assert.deepEqual(stubs.calls.freeBusy, ['cal@example.test']);
+});
+
+test('GET /api/slots removes busy blocks plus the buffer around them', async (t) => {
+  const { get, stubs } = await start(t);
+  const day = monday();
+  stubs.busy = [{ start: new Date(iso(day, '10:00')), end: new Date(iso(day, '11:00')) }];
+  const { slots } = await (await get(`/api/slots?pro=nimethri&type=mindfulness-60&date=${day}`)).json();
+  // 09:00, 09:30, 10:00, 10:30 and 11:00 are gone because of the 15-minute buffer on both sides
+  assert.equal(slots.length, 10);
+  assert.equal(slots[0], iso(day, '11:30'));
+  assert.equal(slots.at(-1), iso(day, '16:00'));
+});
+
+test('GET /api/slots hides a held slot and releases a lapsed hold', async (t) => {
+  const { db, get } = await start(t);
+  const day = monday();
+  const url = `/api/slots?pro=nimethri&type=mindfulness-60&date=${day}`;
+  addBooking(db, 'held', { start: iso(day, '09:00') }); // a live hold on 09:00-10:00
+  let { slots } = await (await get(url)).json();
+  for (const hhmm of ['09:00', '09:30', '10:00']) assert.ok(!slots.includes(iso(day, hhmm)), `${hhmm} is still offered`);
+  assert.ok(slots.includes(iso(day, '10:30')));
+  addBooking(db, 'old', { start: iso(day, '13:00'), holdExpires: Date.now() - 1000 });
+  ({ slots } = await (await get(url)).json());
+  assert.ok(slots.includes(iso(day, '13:00')), 'a lapsed hold still hides its slot');
+  assert.equal(status(db, 'old'), 'expired'); // the slot query releases lapsed holds lazily
+  assert.equal(status(db, 'held'), 'pending');
+});
+
+test('GET /api/slots rejects bad input and inherited property names with 400', async (t) => {
+  const { get } = await start(t);
+  const spy = t.mock.method(console, 'error'); // records without silencing: a 502 would log here
+  const day = monday();
+  const q = (pro, type, date) => `/api/slots?pro=${pro}&type=${type}&date=${date}`;
+  const urls = [
+    q('nobody', 'mindfulness-60', day), q('nimethri', 'nope', day), q('nimethri', 'mindfulness-60', 'tomorrow'), '/api/slots',
+    q('__proto__', 'mindfulness-60', day), q('constructor', 'mindfulness-60', day), q('toString', 'mindfulness-60', day),
+    q('nimethri', 'constructor', day), q('nimethri', '__proto__', day),
+  ];
+  for (const url of urls) {
+    const res = await get(url);
+    assert.equal(res.status, 400, url);
+    assert.deepEqual(await res.json(), { error: 'Invalid request' }, url);
+  }
+  assert.equal(spy.mock.calls.length, 0, 'a bad request reached console.error');
+});
+
+test('GET /api/slots for a practitioner without real online data answers 403 and never queries the calendar', async (t) => {
+  const { get, stubs } = await start(t, { catalog: MIXED_CATALOG });
+  for (const id of ['in-person-only', 'neither', 'flagged', 'no-sessions']) {
+    const res = await get(`/api/slots?pro=${id}&type=mindfulness-60&date=${monday()}`);
+    assert.equal(res.status, 403, id);
+    assert.deepEqual(await res.json(), { error: GATED }, id);
+  }
+  assert.deepEqual(stubs.calls.freeBusy, []);
+});
+
+test('GET /api/slots answers 502 when the calendar is down', async (t) => {
+  const { get, stubs } = await start(t);
+  t.mock.method(console, 'error', () => {});
+  stubs.failures.freeBusy = Infinity;
+  const res = await get(`/api/slots?pro=nimethri&type=mindfulness-60&date=${monday()}`);
+  assert.equal(res.status, 502);
+  assert.deepEqual(await res.json(), { error: 'Calendar unavailable' });
+});
+
+// ---- POST /api/bookings (TEST-03) ----
+
+test('POST /api/bookings creates a pending booking and returns the PayHere checkout form', async (t) => {
+  const { db, post } = await start(t);
+  const day = monday();
+  const res = await book(post);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body).sort(), ['action', 'fields', 'id']);
+  assert.equal(body.action, 'https://sandbox.payhere.lk/pay/checkout');
+  const f = body.fields;
+  assert.equal(f.amount, '4000.00');
+  assert.equal(f.currency, 'LKR');
+  assert.equal(f.merchant_id, 'M1');
+  assert.equal(f.order_id, body.id);
+  assert.equal(f.items, 'Online session (60 min) with Nimethri Gunasekara');
+  assert.equal(f.first_name, 'Ana');
+  assert.equal(f.last_name, 'Perera');
+  assert.equal(f.email, 'ana@x.lk');
+  assert.equal(f.phone, '0771234567');
+  assert.equal(f.return_url, `http://site.test/booking-confirmed.html?id=${body.id}`);
+  assert.equal(f.cancel_url, 'http://site.test/booking-cancelled.html');
+  assert.equal(f.notify_url, 'http://api.test/api/payhere/notify');
+  assert.equal(f.hash, checkoutHash({ merchantId: 'M1', orderId: body.id, amount: 4000, currency: 'LKR', secret: 'sec' }));
+  const rows = db.prepare('SELECT * FROM bookings').all().map((r) => ({ ...r }));
+  assert.equal(rows.length, 1);
+  const [row] = rows;
+  assert.equal(row.id, body.id);
+  assert.equal(row.pro, 'nimethri');
+  assert.equal(row.type, 'mindfulness-60');
+  assert.equal(row.start, iso(day, '09:00'));
+  assert.equal(row.end, iso(day, '10:00'));
+  assert.equal(row.name, 'Ana Perera');
+  assert.equal(row.email, 'ana@x.lk');
+  assert.equal(row.phone, '0771234567');
+  assert.equal(row.amount, 4000);
+  assert.equal(row.status, 'pending');
+  assert.ok(row.hold_expires > Date.now(), 'the hold is already over');
+  assert.ok(row.hold_expires <= Date.now() + 10 * 60e3, 'the hold is longer than 10 minutes');
+});
+
+test('POST /api/bookings takes the price from the catalog and ignores client-supplied amounts', async (t) => {
+  const { db, post } = await start(t);
+  const day = monday();
+  const res = await book(post, { amount: 1, priceLKR: 1, end: '2000-01-01T00:00:00.000Z', minutes: 5 });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.fields.amount, '4000.00');
+  const row = { ...db.prepare('SELECT amount, start, end FROM bookings WHERE id=?').get(body.id) };
+  assert.deepEqual(row, { amount: 4000, start: iso(day, '09:00'), end: iso(day, '10:00') });
+});
+
+test('POST /api/bookings rejects missing details, a bad email and an invalid time with 400 and creates nothing', async (t) => {
+  const { db, post } = await start(t);
+  const missing = { 'an empty object': await post('/api/bookings', {}), 'no body at all': await post('/api/bookings') };
+  const overrides = { 'a missing name': { name: undefined }, 'a bad email': { email: 'nope' }, 'a missing phone': { phone: undefined }, 'a missing start': { start: undefined } };
+  for (const [label, over] of Object.entries(overrides)) missing[label] = await book(post, over);
+  for (const [label, res] of Object.entries(missing)) {
+    assert.equal(res.status, 400, label);
+    assert.deepEqual(await res.json(), { error: 'Missing details' }, label);
+  }
+  const invalid = await book(post, { start: 'not-a-date' });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(await invalid.json(), { error: 'Invalid time' });
+  assert.equal(bookingCount(db), 0);
+});
+
+test('POST /api/bookings rejects unknown practitioners, session types and inherited property names with 400', async (t) => {
+  const { db, post } = await start(t);
+  const spy = t.mock.method(console, 'error'); // records without silencing: a 500 would log here
+  for (const over of [{ pro: 'nobody' }, { type: 'nope' }, { pro: '__proto__' }, { pro: 'constructor' }, { pro: 'toString' }, { type: 'constructor' }, { type: '__proto__' }]) {
+    const res = await book(post, over);
+    assert.equal(res.status, 400, JSON.stringify(over));
+    assert.deepEqual(await res.json(), { error: 'Invalid request' }, JSON.stringify(over));
+  }
+  assert.equal(bookingCount(db), 0);
+  assert.equal(spy.mock.calls.length, 0, 'a bad request reached console.error');
+});
+
+test('POST /api/bookings rejects times that are not open slots with 409', async (t) => {
+  const { db, post } = await start(t);
+  const day = monday(), sunday = nextWeekday(0);
+  const times = {
+    'before opening': iso(day, '08:00'),
+    'off the 30-minute grid': iso(day, '09:10'),
+    'a session that would end after closing': iso(day, '16:30'),
+    'a day without hours': iso(sunday, '09:00'),
+  };
+  for (const [label, startIso] of Object.entries(times)) {
+    const res = await book(post, { start: startIso });
+    assert.equal(res.status, 409, label);
+    assert.deepEqual(await res.json(), { error: 'That time is no longer available' }, label);
+  }
+  assert.equal(bookingCount(db), 0);
+});
+
+test('POST /api/bookings for a practitioner without real online data answers 403 and creates nothing', async (t) => {
+  const { db, stubs, post } = await start(t, { catalog: MIXED_CATALOG });
+  for (const id of ['in-person-only', 'neither', 'flagged', 'no-sessions']) {
+    const res = await book(post, { pro: id, type: firstType(MIXED_CATALOG[id]) });
+    assert.equal(res.status, 403, id);
+    assert.deepEqual(await res.json(), { error: GATED }, id); // exactly this: no PayHere action or fields
+  }
+  assert.equal(bookingCount(db), 0);
+  assert.deepEqual(stubs.calls.freeBusy, []);
+});
+
+test('the same slot cannot be booked twice, sequentially or concurrently', async (t) => {
+  const { db, post } = await start(t);
+  assert.equal((await book(post)).status, 200);
+  const again = await book(post);
+  assert.equal(again.status, 409);
+  assert.deepEqual(await again.json(), { error: 'That time is no longer available' });
+  assert.equal(bookingCount(db), 1);
+  // a fresh app: two simultaneous requests for one slot, exactly one wins
+  const fresh = await start(t);
+  const statuses = (await Promise.all([book(fresh.post), book(fresh.post)])).map((r) => r.status).sort();
+  assert.deepEqual(statuses, [200, 409]);
+  assert.equal(bookingCount(fresh.db), 1);
+});
+
+test('a lapsed hold frees the slot for a new booking', async (t) => {
+  const { db, post } = await start(t);
+  addBooking(db, 'old', { start: iso(monday(), '09:00'), holdExpires: Date.now() - 1000 });
+  const res = await book(post);
+  assert.equal(res.status, 200);
+  assert.equal(status(db, 'old'), 'expired');
+  assert.equal(bookingCount(db), 2);
+});
+
+test('POST /api/bookings answers 500 when the calendar is down', async (t) => {
+  const { db, stubs, post } = await start(t);
+  t.mock.method(console, 'error', () => {});
+  stubs.failures.freeBusy = Infinity;
+  const res = await book(post);
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), { error: 'Could not start booking' });
+  assert.equal(bookingCount(db), 0);
+});
+
+// ---- The gate lives in the slot and booking path only ----
+
+test('a booking paid before its practitioner was gated still gets its event and confirmation', async (t) => {
+  const { db, sweep, stubs, notify } = await start(t, { catalog: MIXED_CATALOG });
+  addBooking(db, 'b1', { pro: 'flagged', type: 'mindfulness-60' }); // flagged is gated today, but this client already paid
+  assert.equal((await notify()).status, 200);
+  assert.equal(status(db, 'b1'), 'paid');
+  await sweep();
+  assert.equal(stubs.calls.createEvent.length, 1);
+  assert.equal(stubs.calls.createEvent[0].calendarId, 'flagged@example.test');
+  assert.equal(stubs.calls.sendConfirmation.length, 1);
+  assert.equal(stubs.calls.sendConfirmation[0].to, 'ana@x.lk');
 });
