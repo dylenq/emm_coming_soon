@@ -1,0 +1,90 @@
+# Requirements: Every Mind Matters — Website Launch
+
+**Defined:** 2026-10-18
+**Core Value:** A client can book and pay for an online session with a real practitioner and reliably receive a confirmed calendar slot with a Meet link — or, for an in-person visit, get sent to the right doc.lk page.
+
+## v1 Requirements
+
+### Booking Choice
+
+- [ ] **BOOK-01**: Clicking "Book" opens the modal on a first step asking "Online or in-person?"
+- [ ] **BOOK-02**: Choosing online continues into the existing session → date → slot → PayHere flow
+- [ ] **BOOK-03**: Choosing in-person sends the client to that practitioner's doc.lk page
+- [ ] **BOOK-04**: The in-person option is hidden for practitioners without a doc.lk URL
+- [ ] **BOOK-05**: The online option is hidden for practitioners whose booking data is incomplete; if neither option is available, the Book button is hidden
+
+### Practitioner Data
+
+- [ ] **DATA-01**: The catalog holds each practitioner's real name, hours, session types, LKR prices, calendar ID and optional doc.lk URL
+- [ ] **DATA-02**: The server marks a practitioner online-bookable only when all required fields are real (no placeholder calendar IDs or flagged placeholder values)
+- [ ] **DATA-03**: A fill-in template/checklist lists, per practitioner, which data is still missing
+
+### Payment Reliability
+
+- [ ] **PAY-01**: When the calendar event or confirmation email fails after payment, it is retried until it succeeds or a retry limit is reached
+- [ ] **PAY-02**: The admin receives an email when a paid booking still has no event or email after retries
+- [ ] **PAY-03**: The admin receives an email when a paid booking lands in `conflict`
+
+### Secrets & Config
+
+- [ ] **SEC-01**: The leaked PayHere sandbox secret is rotated and the git-history exposure is documented
+- [ ] **SEC-02**: The server refuses to start when a required env var is missing
+- [ ] **SEC-03**: `DEV_FAKE_CALENDAR` cannot be enabled in production
+- [ ] **SEC-04**: The container runs as a non-root user and ships only site + API files (allowlist, not the whole repo)
+
+### Tests
+
+- [ ] **TEST-01**: `server.js` can be imported by tests without starting to listen
+- [ ] **TEST-02**: Automated tests cover PayHere notify: valid payment, bad signature, wrong amount, expired hold / conflict
+- [ ] **TEST-03**: Automated tests cover booking creation and slot queries, including online-bookable gating
+
+### Content & Cleanup
+
+- [ ] **SITE-01**: Placeholder blocks on about, gallery and other pages are replaced with drafted copy for owner review, or removed
+- [ ] **SITE-02**: Dead legacy booking-wizard code is removed from `js/script.js` and the min files are regenerated
+
+### SEO
+
+- [ ] **SEO-01**: `sitemap.xml` lists all public pages using a configurable production domain
+- [ ] **SEO-02**: Every page has a canonical link and `og:url`
+- [ ] **SEO-03**: `robots.txt` points to the sitemap
+
+### Launch
+
+- [ ] **LAUNCH-01**: A launch checklist covers setting the domain, production env values, PayHere sandbox → live switch, and Google Calendar sharing per practitioner
+- [ ] **LAUNCH-02**: An end-to-end smoke test passes against the deployed container in sandbox mode (online booking through to Meet link, in-person redirect, contact form)
+
+## v2 Requirements
+
+### Abuse Protection
+
+- **ABUSE-01**: Rate limits on `/api/bookings` and `/api/slots`
+- **ABUSE-02**: Length/type validation on all booking fields
+- **ABUSE-03**: Security headers on all responses
+
+### Tooling
+
+- **TOOL-01**: Build script that regenerates `js/script.min.js` and `css/styles.min.css`
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Vercel hosting | Bookings need the same-origin API; launch runs from the container |
+| Booking in-person sessions on this site | doc.lk handles physical bookings |
+| Admin dashboard / practitioner self-service | Not needed for launch |
+| Framework migration | Keep plain HTML/JS + Express |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+
+**Coverage:**
+- v1 requirements: 25 total
+- Mapped to phases: 0
+- Unmapped: 25 ⚠️
+
+---
+*Requirements defined: 2026-10-18*
+*Last updated: 2026-10-18 after initial definition*
