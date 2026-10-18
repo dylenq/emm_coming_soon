@@ -344,3 +344,121 @@ test('choice step: a practitioner with one option still sees the step, with the 
   assert.equal(page.el('bk-choice-note').textContent, 'Online sessions with In Person Only coming soon');
   assert.equal(page.state.focused?.id, 'bk-choice-inperson');
 });
+
+// Edge states: these characterize the browser guards, so they use hand-made catalog responses where the server would
+// never send such data (a corrupted or hostile response must still do nothing harmful).
+
+// A fetch that answers every request with the given /api/catalog entries.
+const serving = (entries) => async () => ({ ok: true, json: async () => entries });
+
+test('choice step: a practitioner with neither option never opens the modal', async (t) => {
+  const { base } = await startServer(t, { neither: MIXED_CATALOG.neither });
+  const page = makePage({ base, buttonIds: ['neither'] });
+  await until(() => page.buttons.neither.style.display === 'none');
+  await page.open('neither');
+  await page.open('nobody');
+  const display = page.el('booking-modal').style.display;
+  assert.ok(display === undefined || display === 'none', `the modal opened (display ${display})`);
+  const overflow = page.state.body.style.overflow;
+  assert.ok(overflow === undefined || overflow === '', `page scrolling was locked (overflow ${overflow})`);
+  assert.deepEqual(page.state.alerts, []);
+});
+
+test('choice step: an unsafe docUrl is ignored by the browser (no tab, modal stays open)', async () => {
+  for (const docUrl of ['javascript:alert(1)', 'http://doc.lk/x', null]) {
+    const entry = { id: 'x', name: 'X', online: false, inPerson: true, docUrl, sessions: [] };
+    const page = makePage({ buttonIds: ['x'], fetchImpl: serving([entry]) });
+    await page.open('x');
+    await page.el('bk-choice-inperson').click();
+    assert.deepEqual(page.state.opened, [], `a tab opened for docUrl ${docUrl}`);
+    assert.equal(page.el('booking-modal').style.display, 'block', `the modal closed for docUrl ${docUrl}`);
+  }
+});
+
+test('choice step: practitioner names and session labels are rendered as text, never as markup', async () => {
+  const name = '<img src=x onerror=alert(1)>';
+  const label = '<b>Bold</b> (60 min)';
+  const entry = { id: 'x', name, online: true, inPerson: false, docUrl: null, sessions: [{ id: 'bold-60', label, minutes: 60, priceLKR: 4000 }] };
+  const page = makePage({ buttonIds: ['x'], fetchImpl: serving([entry]) });
+  await page.open('x');
+  await page.el('bk-choice-online').click();
+  assert.equal(page.el('modal-title').textContent, `Book a session with ${name}`);
+  assert.equal(page.el('bk-choice-note').textContent, `In-person sessions with ${name} coming soon`);
+  assert.equal(page.el('bk-type').children[0].textContent, label);
+  assert.ok(page.state.htmlWrites.length > 0, 'the script no longer writes innerHTML, so this check proves nothing');
+  for (const html of page.state.htmlWrites) {
+    assert.ok(!html.includes('<img') && !html.includes('<b>'), `catalog text reached innerHTML: ${html}`);
+  }
+});
+
+test('choice step: reopening after a close or an In person choice starts again on the choice step', async (t) => {
+  const { page } = await openChoice(t, { both: MIXED_CATALOG.both }, 'both');
+  await page.el('bk-choice-online').click();
+  page.el('client-name').value = 'Ana Perera';
+  page.el('booking-modal').style.display = 'none'; // what the legacy close (x, backdrop, Escape) does
+
+  await page.buttons.both.click();
+  assert.equal(page.el('booking-modal').style.display, 'block');
+  assert.ok(isShown(page.el('bk-choice')), 'the choice step did not come back after a close');
+  assert.equal(page.el(FORM_ID).style.display, 'none');
+  for (const id of ['bk-choice-online', 'bk-choice-inperson']) assert.equal(page.el(id).getAttribute('aria-checked'), 'false');
+  assert.equal(page.el('client-name').value, '');
+
+  await page.el('bk-choice-inperson').click(); // the modal closes
+  assert.equal(page.el('booking-modal').style.display, 'none');
+  await page.buttons.both.click();
+  assert.equal(page.el('booking-modal').style.display, 'block');
+  assert.ok(isShown(page.el('bk-choice')), 'the choice step did not come back after In person');
+  assert.equal(page.el(FORM_ID).style.display, 'none');
+});
+
+test('markup: the choice cards are keyboard-operable radio buttons in a labelled radiogroup, with icons hidden from assistive technology', () => {
+  // The opening tag of the element that carries the given id.
+  const tagOf = (id) => new RegExp(`<[a-z][^>]*\\bid="${id}"[^>]*>`).exec(PAGE_HTML)?.[0];
+  for (const id of ['bk-choice-online', 'bk-choice-inperson']) {
+    const tag = tagOf(id);
+    assert.ok(tag, `#${id} is missing from professionals.html`);
+    assert.match(tag, /^<button\b/, `#${id} must be a real button`);
+    assert.match(tag, /\btype="button"/);
+    assert.match(tag, /\brole="radio"/);
+    assert.match(tag, /\baria-checked="false"/);
+  }
+
+  // The choice container sits between the modal header and the booking form.
+  const start = PAGE_HTML.indexOf('id="bk-choice"');
+  const end = PAGE_HTML.indexOf('<form id="booking-form-v2"');
+  assert.ok(start > -1 && end > start, 'the choice container must come before the booking form');
+  const choice = PAGE_HTML.slice(start, end);
+  const group = /<[a-z][^>]*\brole="radiogroup"[^>]*>/.exec(choice)?.[0];
+  assert.ok(group, 'the choice cards are not inside a radiogroup');
+  assert.match(group, /\baria-labelledby="bk-choice-label"/);
+  assert.match(choice, /\bid="bk-choice-label"[^>]*>\s*Online or in-person\?\s*</);
+  assert.match(tagOf('bk-choice-note'), /\baria-live="polite"/);
+
+  const back = tagOf('bk-back');
+  assert.ok(back, '#bk-back is missing from professionals.html');
+  assert.match(back, /^<button\b/, 'Back must be a real button');
+  assert.match(back, /\btype="button"/);
+  assert.match(back, /\baria-label="[^"]*\bBack\b[^"]*"/);
+
+  const backStart = PAGE_HTML.indexOf('id="bk-back"');
+  const backButton = PAGE_HTML.slice(backStart, PAGE_HTML.indexOf('</button>', backStart));
+  for (const part of [choice, backButton]) {
+    const icons = part.match(/<i class="fas fa-[^>]*>/g) ?? [];
+    assert.ok(icons.length > 0, 'no Font Awesome icons found to check');
+    for (const icon of icons) assert.match(icon, /\baria-hidden="true"/, `icon without aria-hidden: ${icon}`);
+  }
+});
+
+test('styles: booking.css styles the checked and focus-visible states of the choice cards and the Back link', () => {
+  const css = readFileSync(new URL('../css/booking.css', import.meta.url), 'utf8');
+  for (const needle of ['.bk-card[aria-checked="true"]', '.bk-card:focus-visible', '.bk-back:focus-visible', 'repeat(auto-fit,minmax(min(220px,100%),1fr))']) {
+    assert.ok(css.includes(needle), `css/booking.css lacks ${needle}`);
+  }
+  // The cards reuse the accent of the time-slot buttons, and spacing comes from the design tokens.
+  assert.match(css, /\.bk-card\[aria-checked="true"\]\{[^}]*#2f6f5e/);
+  assert.match(css, /\.bk-card:focus-visible\{[^}]*#2f6f5e/);
+  assert.match(css, /\.bk-back:focus-visible\{[^}]*#2f6f5e/);
+  const usesSpaceToken = css.split('\n').some((line) => line.startsWith('.bk-') && line.includes('var(--space-'));
+  assert.ok(usesSpaceToken, 'no .bk- rule uses a var(--space-*) design token');
+});
