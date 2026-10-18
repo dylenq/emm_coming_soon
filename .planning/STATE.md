@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Practitioners & Booking Choice
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-10-18T19:58:05.966Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-10-18T20:17:39.633Z"
 last_activity: 2026-10-19
 last_activity_desc: Phase 02 execution started
-state_head: eabcd625772d47d4c1489976cb2c293cf660b903
+state_head: 70a015e09af9f1e1c1230747c4b1a8df48bdd9e3
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 7
-  completed_plans: 4
+  completed_plans: 5
   percent: 20
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 ## Current Position
 
 Phase: 02 (Practitioners & Booking Choice) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
 Last activity: 2026-10-19 — Phase 02 execution started
 
@@ -60,6 +60,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 01 P02 | 10 min | 3 tasks | 6 files |
 | Phase 01 P03 | 15 min | 3 tasks | 3 files |
 | Phase 02 P01 | 14 min | 3 tasks | 8 files |
+| Phase 02 P02 | 13 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,11 @@ Recent decisions affecting current work:
 - [Phase 02]: Plan 02-01: an optional per-practitioner placeholder list in catalog.json flags fields as not real yet; an unknown name or a non-list fails closed (DATA-02)
 - [Phase 02]: Plan 02-01: Book buttons use data-book and are hidden with style.display when a practitioner has neither option; they stay visible with an alert if the catalog cannot load (BOOK-05)
 - [Phase 02]: Plan 02-01: the gate lives only in openSlots; jobs.js and the notify route are unchanged so already-paid bookings still get their calendar event and confirmation email
+- [Phase 02]: Plan 02-02: the choice step is static markup with two real buttons using role radio and aria-checked in a labelled radiogroup; JS shows or hides the cards from the server flags via style.display and the step is never skipped, a single option shows a coming-soon note (BOOK-01, D-01, D-03)
+- [Phase 02]: Plan 02-02: In person calls window.open with noopener synchronously from the click after a browser-side https re-check that does nothing for an unsafe or missing link, then closes through a private closeBookingModal (scroll restored, focus back to the Book button) instead of the legacy closeModal (BOOK-03, D-02)
+- [Phase 02]: Plan 02-02: Back and every fresh Online choice run resetOnlineFields (first session type, no date, slot, price or error) and keep name, email, phone and notes; a fresh open still calls form.reset() (D-04)
+- [Phase 02]: Plan 02-02: catalog text is rendered with textContent and created option elements only, and booking-ui.test.js fails if any catalog string reaches innerHTML (T-02-10)
+- [Phase 02]: Plan 02-02: each slot request is tagged and only the latest may draw, and Back supersedes any request in flight, so a slow answer cannot repopulate a cleared form
 
 ### Pending Todos
 
@@ -103,6 +109,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T19:57:58.641Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-10-18T20:17:39.618Z
+Stopped at: Completed 02-02-PLAN.md
 Resume file: None

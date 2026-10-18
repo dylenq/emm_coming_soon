@@ -196,7 +196,7 @@ Task 1 was run test-first: the six Task 1 tests were added and seen to fail (eve
 - The key decisions in the frontmatter were followed as the plan specified, with these small choices inside its latitude:
   - `chooseInPerson` checks the link before touching anything, so an unsafe link leaves the cards exactly as they were (the plan's wording allowed marking the card first; "does nothing" was read literally).
   - `openBookingModal` looks the practitioner up into a local name and assigns the shared `pro` only once it has an option to offer, so an unknown id can never replace the state of a modal that is already open.
-  - The Task 5 test sets an error message before pressing Back, so "Back clears the error" is genuinely exercised instead of passing on an already-empty field.
+  - The Back test (test 5 of Task 1) sets an error message before pressing Back, so "Back clears the error" is genuinely exercised instead of passing on an already-empty field.
 
 ## Deviations from Plan
 

@@ -7,11 +7,11 @@
 
 ### Booking Choice
 
-- [ ] **BOOK-01**: Clicking "Book" opens the modal on a first step asking "Online or in-person?"
-- [ ] **BOOK-02**: Choosing online continues into the existing session → date → slot → PayHere flow
-- [ ] **BOOK-03**: Choosing in-person sends the client to that practitioner's doc.lk page
-- [ ] **BOOK-04**: The in-person option is hidden for practitioners without a doc.lk URL
-- [ ] **BOOK-05**: The online option is hidden for practitioners whose booking data is incomplete; if neither option is available, the Book button is hidden
+- [x] **BOOK-01**: Clicking "Book" opens the modal on a first step asking "Online or in-person?"
+- [x] **BOOK-02**: Choosing online continues into the existing session → date → slot → PayHere flow
+- [x] **BOOK-03**: Choosing in-person sends the client to that practitioner's doc.lk page
+- [x] **BOOK-04**: The in-person option is hidden for practitioners without a doc.lk URL
+- [x] **BOOK-05**: The online option is hidden for practitioners whose booking data is incomplete; if neither option is available, the Book button is hidden
 
 ### Practitioner Data
 
@@ -79,11 +79,11 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BOOK-01 | Phase 2 | Pending |
-| BOOK-02 | Phase 2 | Pending |
-| BOOK-03 | Phase 2 | Pending |
-| BOOK-04 | Phase 2 | Pending |
-| BOOK-05 | Phase 2 | Pending |
+| BOOK-01 | Phase 2 | Complete |
+| BOOK-02 | Phase 2 | Complete |
+| BOOK-03 | Phase 2 | Complete |
+| BOOK-04 | Phase 2 | Complete |
+| BOOK-05 | Phase 2 | Complete |
 | DATA-01 | Phase 2 | Pending |
 | DATA-02 | Phase 2 | Complete |
 | DATA-03 | Phase 2 | Pending |
