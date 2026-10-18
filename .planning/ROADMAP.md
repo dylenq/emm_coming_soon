@@ -19,6 +19,7 @@ The site already books and pays for online sessions in sandbox. This milestone m
 ## Phase Details
 
 ### Phase 1: Reliable Payments
+
 **Goal**: A client who pays for an online session reliably ends up with a calendar event and confirmation email, and the owner is told when that cannot happen
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
@@ -28,9 +29,19 @@ The site already books and pays for online sessions in sandbox. This milestone m
   2. When the calendar event or confirmation email fails after payment, the system retries until it succeeds or a retry limit is hit, and the client ends up with the event and email once the failure clears
   3. The admin receives an email when a paid booking still has no event or email after retries are exhausted
   4. The admin receives an email when a paid booking lands in `conflict`
-**Plans**: TBD
+
+**Plans**: 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 01-01-PLAN.md — Tracer: importable `createApp`, persisted jobs table and sweep, signed notify to paid booking to event and confirmation, plus the PayHere notify test matrix
+- [ ] 01-02-PLAN.md — Idempotent Google Calendar event call, confirmation / conflict / admin-alert emails that fail loudly, confirmation-page copy and env comments
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 01-03-PLAN.md — Retry-engine proof (schedule, boundaries, concurrency, durability), admin alerts for exhausted work and conflicts, HTTP-level conflict and outage tests
 
 ### Phase 2: Practitioners & Booking Choice
+
 **Goal**: Clients choose online or in-person as the first booking step and only see options that are actually available for each practitioner, backed by real catalog data
 **Mode:** mvp
 **Depends on**: Phase 1
@@ -41,10 +52,12 @@ The site already books and pays for online sessions in sandbox. This milestone m
   3. Practitioners with incomplete or placeholder data keep their profile but show no online option; if neither option is available the Book button is hidden
   4. The catalog holds real name, hours, session types, LKR prices, calendar ID and optional doc.lk URL for each practitioner whose data is available, and a checklist shows what is still missing per practitioner
   5. Automated tests cover booking creation and slot queries, including online-bookable gating
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 3: Secrets & Container Hardening
+
 **Goal**: The deployed service cannot start in an unsafe configuration and exposes only what it should
 **Mode:** mvp
 **Depends on**: Phase 2
@@ -54,9 +67,11 @@ The site already books and pays for online sessions in sandbox. This milestone m
   2. Starting the server with any required env var missing fails immediately with a clear message naming the variable
   3. Starting the server with `DEV_FAKE_CALENDAR` enabled in production mode is refused
   4. The built container runs as a non-root user and contains only site and API files (no `.git`, `.planning`, `.claude` or other dev files are reachable over HTTP)
+
 **Plans**: TBD
 
 ### Phase 4: Content, Cleanup & SEO
+
 **Goal**: Every public page has real or owner-reviewable content, no dead booking code ships, and search engines get correct URLs for the configurable production domain
 **Mode:** mvp
 **Depends on**: Phase 3
@@ -66,10 +81,12 @@ The site already books and pays for online sessions in sandbox. This milestone m
   2. The legacy booking-wizard and its fake-success handler are gone from `js/script.js`, the min files are regenerated, and booking still works from the live pages
   3. `sitemap.xml` lists all public pages using the configured production domain, and `robots.txt` points to it
   4. Every page has a canonical link and `og:url` built from the configured domain
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 5: Launch
+
 **Goal**: The owner can switch the site to production with a checklist and a passing end-to-end check
 **Mode:** mvp
 **Depends on**: Phase 4
@@ -78,6 +95,7 @@ The site already books and pays for online sessions in sandbox. This milestone m
   1. A launch checklist covers setting the domain, production env values, PayHere sandbox to live switch-over, and Google Calendar sharing per practitioner
   2. Against the deployed container in sandbox mode, an online booking runs through to a confirmed event with a Meet link and confirmation email
   3. Against the same deployment, the in-person choice redirects to doc.lk and the contact form delivers a message
+
 **Plans**: TBD
 
 ## Progress

@@ -36,6 +36,10 @@ Covers: TEST-01, TEST-02, PAY-01, PAY-02, PAY-03. Not in this phase: catalog/boo
 - **D-10:** `server.js` exports the app (and whatever the sweep needs) without calling `listen` on import; tests use `node:test` + `node:assert/strict` like `booking-api/slots.test.js`, with calendar and mailer stubbed and a throwaway SQLite DB.
 - **D-11:** Notify tests cover at minimum: valid payment → `paid`; bad signature → 400; wrong amount/currency → 400; payment after hold lapsed with slot taken → `conflict`; duplicate notify is idempotent. Retry/alert behaviour gets tests too.
 
+### Added during planning (2026-10-18, from plan-checker review)
+- **D-12:** A verified PayHere success callback for a booking already marked `failed` (e.g. the client retried the card on the same checkout) is accepted like a payment after an expired hold: the booking becomes `paid` (with the normal post-payment work) if the slot is still free, otherwise `conflict` (client email + admin alert per D-07/D-09). It must never be silently ignored.
+- **D-13:** When the calendar event is created but Google returns no Meet link (e.g. a personal Gmail calendar that can't create Meet), the admin gets an alert at `CONTACT_TO` so they send the link by hand; the client's confirmation keeps saying EMM will send the link separately. This extends the D-07 alert triggers and uses the same persisted retry and ERROR-logging rules as D-08.
+
 ### Claude's Discretion
 - Exact retry counts, intervals and sweep frequency.
 - Whether retry state lives as columns on `bookings` or a separate jobs table.
