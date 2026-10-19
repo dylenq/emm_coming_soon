@@ -1,23 +1,38 @@
 ---
-phase: 02-practitioners-booking-choice
-source: 02-REVIEW.md
-review_status: issues_found
+phase: 02
+review: 02-REVIEW.md
+titles: json
 findings:
-  critical: 0
-  warning: 3
-  info: 3
-  total: 6
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "`/api/payhere/notify` crashes the process when PayHere config is unset"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "Empty or missing secret with a set merchant id lets notify signatures be forged"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "emm-local preview can load real `.env` secrets and live settings"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "Test asserts on the warning only by a substring of the message"
+open: 4
+total: 4
+recorded: 2026-10-19T19:51:13.662Z
 ---
 
-# Phase 02 code review disposition
+# Phase 02: Code Review Disposition
 
-One row per finding in `02-REVIEW.md`. Default disposition is `open` until triaged.
+| Finding | Severity | Disposition | Source |
+|---------|----------|-------------|--------|
+| WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
+| WR-03 | warning | open | - |
+| IN-01 | info | open | - |
 
-| ID | Severity | Summary | Disposition | Note |
-|----|----------|---------|-------------|------|
-| WR-01 | warning | Book button click is silent when the practitioner has no option | accepted | Owner accepted for launch in UAT 2026-10-19 |
-| WR-02 | warning | Choice cards use role="radio" without a radio keyboard model | accepted | Owner accepted for launch in UAT 2026-10-19 |
-| WR-03 | warning | Legacy close paths leave booking.js state stale and drop focus | accepted | Owner accepted for launch in UAT 2026-10-19 |
-| IN-01 | info | Practitioner name not escaped in generated markdown table | open | |
-| IN-02 | info | Hard-coded colours in new booking CSS | open | |
-| IN-03 | info | usableCalendar accepts any x@y string | open | |
+Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
+Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
+Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
