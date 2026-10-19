@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Practitioners & Booking Choice
 status: verifying
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-10-19T02:57:46.779Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-10-19T19:48:23.789Z"
 last_activity: 2026-10-19
 last_activity_desc: Phase 02 execution started
-state_head: 0ed6003e9832859817f5d8feea8e229162a46da9
+state_head: 0c831f349bd86d12046f22e8049ff668367ffcbe
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 7
-  completed_plans: 7
+  total_plans: 8
+  completed_plans: 8
   percent: 20
 ---
 
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 ## Current Position
 
 Phase: 02 (Practitioners & Booking Choice) — EXECUTING
-Plan: 4 of 4
-Status: Phase complete — ready for verification
+Plan: 5 of 5
+Status: Phase complete — ready for verification (gap G-02-3 closed)
 Last activity: 2026-10-19 — Phase 02 execution started
 
 Progress: [██░░░░░░░░] 20%
@@ -95,6 +95,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Plan 02-03: catalog.test.js guards the real catalog file (slug ids, sessions object, priced first session, known placeholder names, vetted docUrl, REPLACE ids never bookable, clean note) and proves that GET /api/catalog holds no calendar ID read from the file at run time (DATA-01)
 - [Phase 02]: Plan 02-03: two practitioners sharing one usable calendar ID are a warning in the report and the checklist, not a block; REPLACE placeholders and flagged calendars do not warn (DATA-03)
 - [Phase 02]: 02-04: nimethri open on staging test calendar until real calendar ID arrives; Ravindi rate line kept
+- [Phase 02]: 02-05: Missing PayHere config returns 503 before insert (no orphaned hold); local preview loads the API env file
 
 ### Pending Todos
 
@@ -116,6 +117,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-19T02:57:46.761Z
-Stopped at: Completed 02-04-PLAN.md
+Last session: 2026-10-19T19:48:23.773Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
