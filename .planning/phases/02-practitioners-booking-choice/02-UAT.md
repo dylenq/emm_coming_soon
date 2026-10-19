@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: resolved
 phase: 02-practitioners-booking-choice
 source: [02-VERIFICATION.md]
 started: 2026-10-19T03:01:24Z
-updated: 2026-10-19T03:57:25Z
+updated: 2026-10-20T00:00:00Z
 ---
 
 ## Current Test
@@ -22,9 +22,9 @@ result: pass
 
 ### 3. Choose Online, continue, then Back
 expected: Session/date/slot flow appears; Back returns to the choice step with state reset
-result: issue
-reported: "it says could not start booking"
-severity: major
+result: pass
+note: "Re-run after plan 02-05 in the emm-local preview (PayHere unconfigured, no booking-api/.env). Nimethri, Online, mindfulness-60, Mon 2026-10-26 09:00, Continue to payment now shows 'Online payment is not available right now' instead of 'Could not start booking'. GET /api/slots still listed all 15 slots including 09:00 (no orphaned hold). Back returned the modal to the Online/in-person choice step. Positive sandbox redirect was not exercised by automated evidence (no sandbox credentials present); the user approved the checkpoint."
+previously: "issue - it says could not start booking (major)"
 
 ### 4. Choose In person
 expected: doc.lk page opens in a new tab with noopener; modal state sensible
@@ -47,8 +47,8 @@ result: pass
 ## Summary
 
 total: 7
-passed: 5
-issues: 1
+passed: 6
+issues: 0
 pending: 0
 skipped: 0
 blocked: 1
@@ -57,8 +57,8 @@ blocked: 1
 
 - gap_id: G-02-3
   truth: "Choosing Online and continuing shows the session/date/slot flow; Back returns to the choice step with state reset"
-  status: failed
-  reason: "User reported: it says could not start booking"
+  status: resolved
+  reason: "User reported: it says could not start booking. Closed by plan 02-05 (503 guard before insert, startup warning, emm-local loads booking-api/.env); re-verified 2026-10-20"
   severity: major
   test: 3
   root_cause: "POST /api/bookings throws in checkoutHash (md5(undefined)) because PAYHERE_MERCHANT_SECRET / PAYHERE_MERCHANT_ID are unset. The emm-local preview in .claude/launch.json does not load booking-api/.env (Docker loads it via compose env_file). The throw happens after the pending booking row is inserted, so each failed attempt also leaves a 10-minute hold blocking that slot. The choice step and session/date/slot steps worked (the request reached payment start); Back was not reached."
