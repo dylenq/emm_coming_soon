@@ -1,79 +1,101 @@
 ---
 phase: 02-practitioners-booking-choice
-verified: 2026-10-19T00:00:00Z
+verified: 2026-10-20T00:00:00Z
 status: human_needed
 score: 5/5 must-haves verified
-covered_files: ["booking-api/catalog.json", "booking-api/practitioners.js", "booking-api/server.js", "css/booking.css", "js/booking.js", "professionals.html"]
-covered_digest: "v2:sha256:cf6c9ab457a0ed83442e333538310747da367ab7b6ddadaf44a0ab4190fdb855"
+covered_files: [".claude/launch.json", ".planning/phases/02-practitioners-booking-choice/02-01-PLAN.md", ".planning/phases/02-practitioners-booking-choice/02-01-SUMMARY.md", ".planning/phases/02-practitioners-booking-choice/02-02-PLAN.md", ".planning/phases/02-practitioners-booking-choice/02-02-SUMMARY.md", ".planning/phases/02-practitioners-booking-choice/02-03-PLAN.md", ".planning/phases/02-practitioners-booking-choice/02-03-SUMMARY.md", ".planning/phases/02-practitioners-booking-choice/02-04-PLAN.md", ".planning/phases/02-practitioners-booking-choice/02-04-SUMMARY.md", ".planning/phases/02-practitioners-booking-choice/02-05-PLAN.md", ".planning/phases/02-practitioners-booking-choice/02-05-SUMMARY.md", "booking-api/catalog.json", "booking-api/practitioners.js", "booking-api/server.js", "booking-api/server.test.js", "css/booking.css", "js/booking.js", "professionals.html"]
+covered_digest: "v2:sha256:2ab75d3aeb411c586035d2a3e00bd3a3abbb661307782878caf99e044eac03e8"
 behavior_unverified: 0
+re_verification:
+  previous_status: human_needed
+  previous_score: 5/5
+  gaps_closed:
+    - "G-02-3: Online then Continue to payment failed with 'Could not start booking' and left an orphaned hold (closed by plan 02-05)"
+  gaps_remaining: []
+  regressions: []
 human_verification:
-  - test: "Modal layout on desktop and phone widths"
-    expected: "Choice step renders cleanly; cards readable; no overflow"
-    why_human: "Visual layout cannot be checked by grep"
-  - test: "Keyboard use of the choice cards (Tab, focus ring, Enter, Space)"
-    expected: "Visible focus ring; Enter and Space select a card"
-    why_human: "Browser focus and keyboard behaviour (see WR-02: role=radio without arrow-key model)"
-  - test: "Choose Online, continue, then Back"
-    expected: "Session/date/slot flow appears; Back returns to the choice step with state reset"
-    why_human: "Runtime modal state in the browser"
-  - test: "Choose In person"
-    expected: "doc.lk page opens in a new tab with noopener; modal state sensible"
-    why_human: "New-tab behaviour needs a real browser"
-  - test: "Practitioner with a single option (nimethri: online only)"
-    expected: "Only Online card shown with the 'coming soon' note for in-person"
-    why_human: "Rendered UI"
-  - test: "Legacy close paths (x, backdrop, Escape) then reopen"
-    expected: "Modal reopens on the choice step with focus restored (see WR-03)"
-    why_human: "Stale-state and focus behaviour in the browser"
-  - test: "Review warnings WR-01, WR-02, WR-03 (all still 'open' in 02-REVIEW-DISPOSITION.md)"
-    expected: "Owner decides to fix now or accept for launch"
-    why_human: "Advisory findings need a disposition"
+  - test: "Choose In person with a practitioner that has a real doc.lk link (UAT test 4, still blocked)"
+    expected: "Real doc.lk page opens in a new tab with noopener; modal state sensible"
+    why_human: "No practitioner in catalog.json has a docUrl, so the In person card cannot render from real data. Only test fixtures exercise it. Retest after a doc.lk link is added."
+  - test: "Positive PayHere sandbox redirect after Continue to payment"
+    expected: "With sandbox credentials in booking-api/.env, the browser is sent to the PayHere sandbox checkout"
+    why_human: "Needs sandbox credentials; plan 02-05 only proved the unconfigured 503 path."
+  - test: "Review findings WR-01, WR-02, WR-03, IN-01 (all 'open' in 02-REVIEW-DISPOSITION.md)"
+    expected: "Owner decides to fix now (a small hardening plan) or defer to Phase 3 (Secrets & Container Hardening) with a recorded disposition"
+    why_human: "Advisory findings need a disposition. WR-01 is a remote crash vector when PayHere config is unset."
 ---
 
 # Phase 2: Practitioners & Booking Choice Verification Report
 
 **Phase Goal:** Clients choose online or in-person as the first booking step and only see options that are actually available for each practitioner, backed by real catalog data
-**Status:** human_needed (all automated checks pass; browser checks queued)
-**Re-verification:** No, initial verification
+**Verified:** 2026-10-20
+**Status:** human_needed (all automated checks pass; one UAT item blocked on data, one needs sandbox credentials, review findings need a disposition)
+**Re-verification:** Yes, after gap-closure plan 02-05 (G-02-3). All five plans are covered.
 
 ## Observable Truths
 
 | # | Truth (ROADMAP SC) | Status | Evidence |
 |---|---|---|---|
-| 1 | Book opens modal on "Online or in-person?"; online continues into existing flow | VERIFIED (presence + wiring) | `professionals.html` has `#bk-choice` with title "Online or in-person?" and radio cards `bk-choice-online`/`bk-choice-inperson`; `js/booking.js` shows the choice step, `chooseOnline` hands off to the existing flow (PayHere form code unchanged). Runtime behaviour needs a browser (human items). |
-| 2 | In-person goes to doc.lk page; option absent when no docUrl | VERIFIED | `chooseInPerson` does `window.open(pro.docUrl, "_blank", "noopener")` only for an `https://` URL; the card is hidden via `show(inPerson, pro.inPerson)`. Server `inPersonUrl()` returns null unless https on doc.lk or a subdomain (no creds or port), and `publicEntry` publishes `inPerson`/`docUrl` from it. Tests in `practitioners.test.js` and `server.test.js` (~line 484-496). |
-| 3 | Incomplete/placeholder practitioners keep profile but no online option; neither option means Book hidden | VERIFIED | `missingOnline()` fails closed on missing, invalid, flagged or placeholder fields. `publicEntry` returns `online:false` with `sessions: []`. `booking.js` (lines ~133, 157) hides a Book button when `!online && !inPerson`, and the modal never opens. Server gate: `openSlots` returns `unavailable` before any calendar call; GET slots and POST bookings answer 403 (`server.js` 51, 66, 81), tested at `server.test.js` ~594 and ~709. |
-| 4 | Catalog holds real data per practitioner whose data is available; checklist shows what is missing | VERIFIED (judged against "whose data is available") | Catalog has 5 practitioners. nimethri is online-bookable (staging test calendar, placeholder list removed). kavinda, don, ravindi, dianaka are flagged missing calendarId, hours, prices and so have online off. `CHECKLIST.md` lists per-practitioner status by field name and is generated by `check-catalog.js --markdown`. The owner supplied no real data, which the project's partial-data constraint allows. See warning below. |
-| 5 | Automated tests cover booking creation and slot queries incl. online-bookable gating | VERIFIED | `cd booking-api && npm test`: 139 tests, 139 pass, 0 fail (run by me). Gating tests exist for slots, bookings, catalog shape and the online flag vs 403 agreement. |
+| 1 | Book opens modal on "Online or in-person?"; online continues into existing session/date/slot/PayHere flow | VERIFIED | `professionals.html` and `js/booking.js` carry the `bk-choice` step (6 and 10 references). UAT tests 1, 2, 3, 6 pass in a real browser. Test 3 was re-run after 02-05: Online, session, date, slot, Continue to payment now reaches the server and answers with a clear message; Back returns to the choice step. |
+| 2 | In-person goes to the practitioner's doc.lk page; option absent when no docUrl | VERIFIED for the absence half and the code path; real-data path UNPROVEN | Absence is confirmed in a browser (UAT test 5: nimethri shows only Online plus the "coming soon" note). The open path (`window.open(docUrl, "_blank", "noopener")`, server `inPersonUrl()` restricts to https doc.lk) is covered by `practitioners.test.js` and `server.test.js` fixtures. `check-catalog.js` confirms no practitioner has a docUrl, so UAT test 4 is blocked and the real-data end-to-end open is routed to human verification. |
+| 3 | Incomplete/placeholder practitioners keep profile, no online option; neither option means Book hidden | VERIFIED | `isOnlineBookable` fails closed; `server.js:53` returns `unavailable` before any calendar call, giving 403 on slots and bookings. `check-catalog.js` run: nimethri bookable; kavinda and don (and the other two) not bookable, with missing fields named. Tests cover the 403 gate. |
+| 4 | Catalog has real data for practitioners whose data is available; checklist shows what is missing | VERIFIED (judged against "whose data is available") | Only nimethri is online-bookable, on a staging calendar. The other four are flagged for missing calendarId/hours/prices. `CHECKLIST.md` is generated by `check-catalog.js --markdown`. The partial-data constraint allows this, but it is a launch data task (see Warnings). |
+| 5 | Automated tests cover booking creation, slot queries, online-bookable gating | VERIFIED | `cd booking-api && npm test` run by me: 142 tests, 142 pass, 0 fail. Includes three 02-05 tests (missing secret, missing merchant id, empty secret: 503, no row inserted, slot stays open). |
 
-**Score:** 5/5 truths verified, 0 behavior-unverified. Browser behaviour for truths 1-3 rests on the human items above.
+**Score:** 5/5 truths verified, 0 behavior-unverified. Truth 2 carries the in-person data caveat above.
+
+## Gap Closure Check (G-02-3, plan 02-05)
+
+| Item | Status | Evidence |
+|---|---|---|
+| 503 before any insert when PayHere config missing | VERIFIED | `server.js:28` computes `payhereReady`; `server.js:76` returns 503 as the first statement in `POST /api/bookings`, before `insert()` at ~line 90. |
+| Startup warning | VERIFIED | `server.js:29` single `console.warn`. |
+| No orphaned hold | VERIFIED | The guard precedes the insert; tests assert no row. UAT note: all 15 slots still listed after the failed attempt. |
+| Preview loads `.env` | VERIFIED (see WR-03) | `.claude/launch.json` uses `node --env-file-if-exists=.env server.js`. I did not read `booking-api/.env`. |
+| Positive sandbox redirect | NOT EXERCISED | No sandbox credentials in the test path; the user approved the checkpoint. Listed as a human item. |
 
 ## Requirements Coverage
 
-All 9 phase IDs are claimed by plans (02-01: DATA-02, BOOK-04, BOOK-05, TEST-03; 02-02: BOOK-01..05; 02-03: DATA-01, DATA-03; 02-04: DATA-01). None are orphaned.
+All 9 phase IDs are claimed by plans (02-01: DATA-02, BOOK-04, BOOK-05, TEST-03; 02-02: BOOK-01..05; 02-03: DATA-01, DATA-03; 02-04: DATA-01; 02-05 is gap closure). REQUIREMENTS.md maps all 9 to Phase 2, marked Complete. None orphaned.
 
 | Req | Status | Evidence |
 |---|---|---|
-| DATA-01 | SATISFIED (partial data by design) | Catalog schema carries all fields; real data only for what exists. nimethri uses a staging calendar. |
-| DATA-02 | SATISFIED | `practitioners.js` `isOnlineBookable`, enforced server-side. |
-| DATA-03 | SATISFIED | `CHECKLIST.md` + `check-catalog.js`. |
-| BOOK-01..05 | SATISFIED (code); UI runtime pending human checks | See truths 1-3. |
-| TEST-03 | SATISFIED | 139/139 pass. |
+| DATA-01 | SATISFIED (partial data by design) | Schema carries all fields; real data only where it exists. nimethri uses a staging calendar. |
+| DATA-02 | SATISFIED | `isOnlineBookable` in `practitioners.js`, enforced server-side with 403. |
+| DATA-03 | SATISFIED | `CHECKLIST.md` and `check-catalog.js` (run, output matches). |
+| BOOK-01 | SATISFIED | UAT 1, 2, 6 pass. |
+| BOOK-02 | SATISFIED | UAT 3 pass; payment redirect itself not exercised with real credentials. |
+| BOOK-03 | SATISFIED in code and tests; real-data confirmation pending | UAT 4 blocked (no docUrl in catalog). |
+| BOOK-04 | SATISFIED | UAT 5 pass. |
+| BOOK-05 | SATISFIED | Server gate plus tests; Book hidden when neither option exists. |
+| TEST-03 | SATISFIED | 142/142 pass. |
 
-## Anti-Patterns / Review
+## Code Review (02-REVIEW.md, incremental on 02-05)
 
-- No critical findings. `02-REVIEW.md`: 3 warnings (WR-01 silent Book click when no option, WR-02 role=radio lacks arrow-key model, WR-03 legacy close paths leave stale state and drop focus), 3 info. All are still "open" in `02-REVIEW-DISPOSITION.md`. These are advisory and I did not treat them as blockers, but WR-03 may affect truth 1 on reopen, so it is included in the human items.
-- No TBD/FIXME/XXX debt markers were checked beyond the files reviewed; none surfaced in the reads.
+0 critical, 3 warnings, 1 info, all `open` in `02-REVIEW-DISPOSITION.md`. These are advisory and do not break a phase must-have, but they matter for launch:
+
+- **WR-01** `/api/payhere/notify` throws on `md5(undefined)` when PayHere config is unset. The orchestrator confirmed this empirically: an unauthenticated POST crashes the process. 02-05 made the unconfigured state an officially supported start-up state, so the notify route should share the `payhereReady` guard. It does not affect any ROADMAP truth for this phase, but it is a real availability risk if the container ever starts without PayHere config, and it is not owned by any later phase's stated criteria beyond Phase 3's fail-fast env goal, which would make the state unreachable in production.
+- **WR-02** An empty secret with a set merchant id makes notify signatures forgeable (low exposure). Same fix as WR-01.
+- **WR-03** The emm-local preview can load real `.env` values (SMTP, PayHere live flag). Local-only.
+- **IN-01** Test matches the warning by substring only.
+
+I classify these as WARNING, not BLOCKER. Recommendation: fix WR-01/WR-02 with a three-line guard and one test, or explicitly defer to Phase 3 and record `deferred` in the disposition file.
+
+## Anti-Patterns
+
+TBD/FIXME/XXX scan over `booking-api/*.js`, `js/booking.js`, `css/booking.css`, `professionals.html`: no matches. No stubs found in the files this phase modified.
 
 ## Warnings
 
-- Launch relies on the partial-data constraint: only 1 of 5 practitioners is online-bookable, and nimethri's calendar is a staging test calendar. It must be swapped for her real calendar ID, and the real data filled in, before launch. This is a data task, not a code gap.
-- No practitioner has a docUrl, so the in-person path is only exercised by test fixtures, not by real catalog data.
-- The `professionals.html` placeholder question (decision B) is left unchanged by choice.
+- Only 1 of 5 practitioners is online-bookable and its calendar is a staging test calendar. Swap in the real calendar ID and fill the other four before launch (data task).
+- No practitioner has a doc.lk link, so the in-person path has never run against real catalog data (UAT test 4 blocked).
+- The positive PayHere sandbox redirect has not been independently exercised.
 
 ## Privacy
 
-This report contains practitioner ids and field names only. No calendar IDs, emails or doc.lk links were copied.
+Only practitioner ids and field names appear here. No calendar IDs, emails, doc.lk links or `.env` contents were read or copied.
 
-_Verified: 2026-10-19_
+---
+
+_Verified: 2026-10-20_
 _Verifier: Claude (gsd-verifier)_
