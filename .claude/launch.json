@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "emm-local",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd booking-api && DEV_FAKE_CALENDAR=1 STATIC_DIR=.. SITE_ORIGIN=http://localhost:3000 API_BASE_URL=http://localhost:3000 DB_PATH=/tmp/emm-uat.db PORT=3000 node --env-file-if-exists=.env server.js"],
+      "port": 3000
+    }
+  ]
+}
