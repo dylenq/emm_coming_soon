@@ -25,6 +25,8 @@ export function loadCatalog() {
 // Returns the express app and a sweep(now) function that runs whatever queued work is due.
 export function createApp({ db, catalog = loadCatalog(), env = process.env, calendar = realCalendar, mailer = realMailer, onWorkQueued = () => {} }) {
   const sandbox = env.PAYHERE_SANDBOX !== 'false';
+  const payhereReady = Boolean(env.PAYHERE_MERCHANT_ID && env.PAYHERE_MERCHANT_SECRET);
+  if (!payhereReady) console.warn('PAYHERE_MERCHANT_ID or PAYHERE_MERCHANT_SECRET is not set: online payment is off, POST /api/bookings answers 503');
 
   const app = express();
   // Set TRUST_PROXY to the number of reverse proxies in front of the API so req.ip is the real client.
@@ -70,6 +72,8 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
 
   app.post('/api/bookings', async (req, res) => {
     try {
+      // Fail before any insert so a missing config never leaves a 10-minute hold on the slot.
+      if (!payhereReady) return res.status(503).json({ error: 'Online payment is not available right now' });
       const { pro: proId, type: typeId, start, name, email, phone, notes } = req.body ?? {};
       if (!name || !EMAIL_RE.test(email ?? '') || !phone || !start) return res.status(400).json({ error: 'Missing details' });
       const startDate = new Date(start);
