@@ -5,32 +5,32 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`/api/payhere/notify` crashes the process when PayHere config is unset"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Empty or missing secret with a set merchant id lets notify signatures be forged"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "emm-local preview can load real `.env` secrets and live settings"
   - id: IN-01
     severity: info
     disposition: open
     title: "Test asserts on the warning only by a substring of the message"
-open: 4
+open: 1
 total: 4
-recorded: 2026-10-19T19:51:13.662Z
+recorded: 2026-10-19T20:39:27.417Z
 ---
 
 # Phase 02: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
+| WR-01 | warning | fixed | 02-REVIEW-FIX.md |
+| WR-02 | warning | fixed | 02-REVIEW-FIX.md |
+| WR-03 | warning | fixed | 02-REVIEW-FIX.md |
 | IN-01 | info | open | - |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
