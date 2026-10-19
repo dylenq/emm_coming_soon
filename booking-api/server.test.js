@@ -28,10 +28,10 @@ function signed(overrides = {}) {
 
 // A fresh app per test: in-memory database, stubbed calendar and mail, listening on an ephemeral port.
 // Pass { catalog } to serve a different catalog than CATALOG.
-async function start(t, { catalog = CATALOG } = {}) {
+async function start(t, { catalog = CATALOG, env = ENV } = {}) {
   const db = openDb(':memory:');
   const stubs = makeStubs();
-  const { app, sweep } = createApp({ db, catalog, env: ENV, calendar: stubs.calendar, mailer: stubs.mailer });
+  const { app, sweep } = createApp({ db, catalog, env, calendar: stubs.calendar, mailer: stubs.mailer });
   const server = app.listen(0);
   await once(server, 'listening');
   t.after(() => server.close());
@@ -650,6 +650,28 @@ test('POST /api/bookings creates a pending booking and returns the PayHere check
   assert.ok(row.hold_expires > Date.now(), 'the hold is already over');
   assert.ok(row.hold_expires <= Date.now() + 10 * 60e3, 'the hold is longer than 10 minutes');
 });
+
+for (const [label, patch] of [
+  ['missing secret', { PAYHERE_MERCHANT_SECRET: undefined }],
+  ['missing merchant id', { PAYHERE_MERCHANT_ID: undefined }],
+  ['empty secret', { PAYHERE_MERCHANT_SECRET: '' }],
+]) {
+  test(`POST /api/bookings with PayHere config unset (${label}) -> 503, no row, slot stays open`, async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const { db, post, get } = await start(t, { env: { ...ENV, ...patch } });
+    const warned = warn.mock.calls.filter((c) => String(c.arguments[0]).includes('PAYHERE_MERCHANT_SECRET'));
+    assert.equal(warned.length, 1);
+    for (let i = 0; i < 2; i++) {
+      const res = await book(post);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), { error: 'Online payment is not available right now' });
+      assert.equal(bookingCount(db), 0);
+    }
+    const day = monday();
+    const { slots } = await (await get(`/api/slots?pro=nimethri&type=mindfulness-60&date=${day}`)).json();
+    assert.ok(slots.includes(iso(day, '09:00')), 'the slot is no longer offered');
+  });
+}
 
 test('POST /api/bookings takes the price from the catalog and ignores client-supplied amounts', async (t) => {
   const { db, post } = await start(t);
