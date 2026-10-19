@@ -117,7 +117,9 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
   });
 
   app.post('/api/payhere/notify', async (req, res) => {
-    const b = req.body;
+    // Never verify signatures against a missing or empty secret: md5('') is a known constant and md5(undefined) throws.
+    if (!payhereReady) return res.sendStatus(503);
+    const b = req.body ?? {};
     if (!verifyNotify(b, env.PAYHERE_MERCHANT_SECRET) || b.merchant_id !== env.PAYHERE_MERCHANT_ID) return res.sendStatus(400);
     const bk = db.prepare('SELECT * FROM bookings WHERE id=?').get(b.order_id);
     if (!bk || fmtAmount(bk.amount) !== b.payhere_amount || b.payhere_currency !== 'LKR') return res.sendStatus(400);

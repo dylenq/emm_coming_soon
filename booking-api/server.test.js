@@ -671,6 +671,19 @@ for (const [label, patch] of [
     const { slots } = await (await get(`/api/slots?pro=nimethri&type=mindfulness-60&date=${day}`)).json();
     assert.ok(slots.includes(iso(day, '09:00')), 'the slot is no longer offered');
   });
+
+  test(`POST /api/payhere/notify with PayHere config unset (${label}) -> 503, app survives, booking untouched`, async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    const { db, notify, get } = await start(t, { env: { ...ENV, ...patch } });
+    addBooking(db, 'b1');
+    // A validly signed body (against the old secret) and a junk signature must both be refused.
+    for (const overrides of [{}, { md5sig: 'ABC' }]) {
+      assert.equal((await notify(overrides)).status, 503);
+    }
+    assert.equal(status(db, 'b1'), 'pending');
+    assert.deepEqual(jobs(db, 'b1'), []);
+    assert.equal((await get('/api/catalog')).status, 200, 'the app stopped answering');
+  });
 }
 
 test('POST /api/bookings takes the price from the catalog and ignores client-supplied amounts', async (t) => {
