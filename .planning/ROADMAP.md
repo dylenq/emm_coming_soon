@@ -53,7 +53,7 @@ Plans:
   4. The catalog holds real name, hours, session types, LKR prices, calendar ID and optional doc.lk URL for each practitioner whose data is available, and a checklist shows what is still missing per practitioner
   5. Automated tests cover booking creation and slot queries, including online-bookable gating
 
-**Plans**: 3/4 plans executed
+**Plans**: 4/4 plans executed
 **UI hint**: yes
 
 Plans:
@@ -65,7 +65,7 @@ Plans:
 - [x] 02-03-PLAN.md — Honest placeholder flags in catalog.json, real-catalog guard tests, the check-catalog command and the generated per-practitioner data checklist
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-04-PLAN.md — Checkpoint: the owner supplies the real practitioner data that exists; apply it exactly and regenerate the checklist
+- [x] 02-04-PLAN.md — Checkpoint: the owner supplies the real practitioner data that exists; apply it exactly and regenerate the checklist
 
 ### Phase 3: Secrets & Container Hardening
 
@@ -114,7 +114,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Reliable Payments | 3/3 | Complete    | 2026-10-18 |
-| 2. Practitioners & Booking Choice | 3/4 | In Progress | - |
+| 2. Practitioners & Booking Choice | 4/4 | In Progress | - |
 | 3. Secrets & Container Hardening | 0/TBD | Not started | - |
 | 4. Content, Cleanup & SEO | 0/TBD | Not started | - |
 | 5. Launch | 0/TBD | Not started | - |

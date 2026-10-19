@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Practitioners & Booking Choice
-status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-10-18T20:32:57.645Z"
+status: verifying
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-10-19T02:57:46.779Z"
 last_activity: 2026-10-19
 last_activity_desc: Phase 02 execution started
-state_head: fd429910ac6f9e93109849d42c100ba302d276c0
+state_head: 0ed6003e9832859817f5d8feea8e229162a46da9
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 20
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 
 Phase: 02 (Practitioners & Booking Choice) — EXECUTING
 Plan: 4 of 4
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-19 — Phase 02 execution started
 
 Progress: [██░░░░░░░░] 20%
@@ -62,6 +62,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 02 P01 | 14 min | 3 tasks | 8 files |
 | Phase 02 P02 | 13 min | 2 tasks | 4 files |
 | Phase 02 P03 | 11 min | 2 tasks | 5 files |
+| Phase 02 P04 | 10min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Plan 02-03: check-catalog.js and the committed CHECKLIST.md are built from catalogReport, the rule behind the server gate, and print ids, names and field names only because planning files are served over HTTP until Phase 3; regenerate the checklist with node booking-api/check-catalog.js --markdown redirected into CHECKLIST.md after every catalog edit (DATA-03)
 - [Phase 02]: Plan 02-03: catalog.test.js guards the real catalog file (slug ids, sessions object, priced first session, known placeholder names, vetted docUrl, REPLACE ids never bookable, clean note) and proves that GET /api/catalog holds no calendar ID read from the file at run time (DATA-01)
 - [Phase 02]: Plan 02-03: two practitioners sharing one usable calendar ID are a warning in the report and the checklist, not a block; REPLACE placeholders and flagged calendars do not warn (DATA-03)
+- [Phase 02]: 02-04: nimethri open on staging test calendar until real calendar ID arrives; Ravindi rate line kept
 
 ### Pending Todos
 
@@ -114,6 +116,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T20:32:48.286Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-10-19T02:57:46.761Z
+Stopped at: Completed 02-04-PLAN.md
 Resume file: None
