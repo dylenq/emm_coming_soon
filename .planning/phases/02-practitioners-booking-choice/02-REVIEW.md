@@ -1,90 +1,71 @@
 ---
 phase: 02-practitioners-booking-choice
-reviewed: 2026-10-19T00:00:00Z
+reviewed: 2026-10-20T00:00:00Z
 depth: standard
-files_reviewed: 13
+files_reviewed: 3
 files_reviewed_list:
-  - booking-api/booking-ui.test.js
-  - booking-api/catalog.json
-  - booking-api/catalog.test.js
-  - booking-api/check-catalog.js
-  - booking-api/check-catalog.test.js
-  - booking-api/practitioners.js
-  - booking-api/practitioners.test.js
+  - .claude/launch.json
   - booking-api/server.js
   - booking-api/server.test.js
-  - booking-api/testkit.js
-  - css/booking.css
-  - js/booking.js
-  - professionals.html
 findings:
   critical: 0
   warning: 3
-  info: 3
-  total: 6
+  info: 1
+  total: 4
 status: issues_found
 ---
 
-# Phase 02: Code Review Report
+# Phase 02: Code Review Report (incremental, plan 02-05)
 
-**Reviewed:** 2026-10-19
+**Reviewed:** 2026-10-20
 **Depth:** standard
-**Files Reviewed:** 13
-**Status:** issues_found
+**Files Reviewed:** 3
+
+This incremental review supersedes the earlier phase-02 report for these 3 files only (diff base b3c59c1). The prior report stays in git history at b3c59c1.
 
 ## Summary
 
-The server-side gate (`openSlots` -> `isOnlineBookable`) is sound. It sits before any calendar or PayHere call, it covers both GET /api/slots and POST /api/bookings, and it uses `Object.hasOwn` to block prototype names. `publicEntry` is an explicit whitelist that withholds sessions and prices when online booking is off. `inPersonUrl` enforces https, no credentials, no port and a doc.lk host, and it normalizes the href. The check-catalog report and the boot warnings print practitioner ids and field names only. All 139 tests in `booking-api` pass. I found no security vulnerabilities or data-loss paths. The findings below are client-side robustness and accessibility problems plus small quality items. The catalog data was reviewed by field name only. Four practitioners are flagged placeholder, so their Book buttons are hidden, which is the intended launch state.
+The diff adds a `payhereReady` guard that returns 503 before any insert in `POST /api/bookings`. It also adds a startup `console.warn`, three tests, and `--env-file-if-exists=.env` in the emm-local preview. The guard itself is correct and sits before the insert. The tests cover missing secret, missing merchant id and empty secret, and they assert that no row is created and the slot stays open.
+
+The guard only covers one of the two routes that read the PayHere config. The change makes "PayHere unconfigured" an officially supported runtime state, but the notify route is not protected against it.
 
 ## Warnings
 
-### WR-01: Book button click is silent when the practitioner has no option
+### WR-01: `/api/payhere/notify` crashes the process when PayHere config is unset
 
-**File:** `js/booking.js:132-134` (`openBookingModal`), `js/booking.js:152-160` (`gateBookButtons`)
-**Issue:** Until `gateBookButtons` resolves, or permanently if the first catalog fetch failed, a Book button for a practitioner with neither option is visible. Clicking it hits `if (!found || (!found.online && !found.inPerson)) return`, so the user gets no modal, no message and no focus change. If the catalog fetch fails, `openBookingModal` shows an alert. In this case the click does nothing. A user on a slow connection can click a button that then vanishes.
-**Fix:** Give feedback instead of returning silently, for example:
+**File:** `booking-api/server.js:119-121` (with `booking-api/payhere.js:17-20`)
+**Issue:** The new state "PayHere unconfigured, server still starts" leaves `env.PAYHERE_MERCHANT_SECRET` as `undefined`. A POST to `/api/payhere/notify` with any `md5sig` reaches `verifyNotify`, which calls `md5(md5(secret))`. `crypto.createHash().update(undefined)` throws `ERR_INVALID_ARG_TYPE`. The handler is `async` on Express 4, so the throw becomes an unhandled promise rejection and the request hangs. On Node 24 the default `--unhandled-rejections=throw` turns that into a process crash. Any unauthenticated client can then take down the whole site and API (static files included) with one request. Before this plan the unset state was an accident. Now it is documented and warned about, so the route should be hardened with it.
+**Fix:** Reuse `payhereReady` at the top of the notify handler, and wrap the handler in `try/catch`.
 ```js
-if (!found || (!found.online && !found.inPerson)) {
-  alert("Sessions with this practitioner are not open for booking yet. Please contact us.")
-  return
-}
+app.post('/api/payhere/notify', async (req, res) => {
+  if (!payhereReady) return res.sendStatus(503);
+  const b = req.body ?? {};
+  ...
 ```
-Alternatively, ship the buttons hidden by default in the HTML and reveal them in `gateBookButtons`.
+Add a test: with `PAYHERE_MERCHANT_SECRET` unset, `POST /api/payhere/notify` with `md5sig=x` returns 503 or 400 and the server stays up.
 
-### WR-02: The choice cards use `role="radio"` but behave as action buttons, with no radio keyboard model
+### WR-02: Empty or missing secret with a set merchant id lets notify signatures be forged
 
-**File:** `professionals.html:451-466`, `js/booking.js:114-123` (`chooseInPerson`)
-**Issue:** The radiogroup cards are plain buttons. Each one is a tab stop, there is no arrow-key navigation, and no roving tabindex. Choosing a card immediately navigates, either to a different form step or to a new tab with the modal closed. Screen-reader users hear "radio, not checked" for an element that acts like a link or button. The `aria-checked="true"` set on the In person card in `chooseInPerson` is never observable, because the modal closes in the same tick. CLAUDE.md asks for ARIA to be kept correct on new UI.
-**Fix:** Drop `role="radio"`, `aria-checked` and the radiogroup wrapper. Use ordinary buttons inside a `role="group"` with `aria-labelledby`. Alternatively, implement the full radio pattern: arrow keys, roving tabindex and a separate Continue button.
+**File:** `booking-api/server.js:28, 121`
+**Issue:** `payhereReady` is true only when both values are truthy, so the booking route is safe. The notify route has no such check. If only `PAYHERE_MERCHANT_ID` is set and the secret is `''`, `md5('')` is a known constant. The merchant id is public, because it is posted in the checkout form. An attacker who also knows a booking id could forge a "paid" callback. That requires a UUID that existed before the config broke, so exposure is low but non-zero. The WR-01 guard closes this too.
+**Fix:** Same as WR-01. Never verify signatures when `payhereReady` is false.
 
-### WR-03: The legacy close paths (x, backdrop, Escape) leave booking.js state stale and drop focus
+### WR-03: emm-local preview can load real `.env` secrets and live settings
 
-**File:** `js/booking.js:78-83` (`closeBookingModal`), `js/script.js:306` (`closeModal`)
-**Issue:** `closeBookingModal` restores focus to `opener`, but the x button, backdrop and Escape still run script.js's `closeModal`. That function does neither focus restoration nor `slotRequest` invalidation. Keyboard users therefore lose their place on the page whenever they close the modal the usual way. A slot response that arrives after the modal is closed still writes into the hidden form, and `slot` stays set. The code comment says the legacy handlers "stay in place", so this is a known split. It does leave two inconsistent close behaviours.
-**Fix:** Make booking.js own the close. For example, reassign `window.closeModal` in booking.js to call `closeBookingModal`, and have it also run `slotRequest += 1; slot = null`. Alternatively, add a `MutationObserver` or a hook on the modal's display change.
+**File:** `.claude/launch.json:8`
+**Issue:** `--env-file-if-exists=.env` loads whatever is in `booking-api/.env`, which per the project notes holds the real `SMTP_URL`, `PAYHERE_*` and `GOOGLE_SERVICE_ACCOUNT_JSON` settings. Inline vars (`DEV_FAKE_CALENDAR`, `DB_PATH` and so on) take precedence, but anything not set inline comes from `.env`. A preview run can therefore send real confirmation emails through the production SMTP account. If `.env` sets `PAYHERE_SANDBOX=false`, the preview would build live-PayHere checkout forms. `SMTP_URL`, `PAYHERE_SANDBOX` and `CONTACT_TO` are not pinned inline.
+**Fix:** Pin the safe values inline in the preview command, for example `PAYHERE_SANDBOX=true` and `SMTP_URL=` (blank, which also fits the "optional integrations degrade" convention), or use a separate `.env.local` for previews.
 
 ## Info
 
-### IN-01: Practitioner name is not escaped in the generated markdown table
+### IN-01: Test asserts on the warning only by a substring of the message
 
-**File:** `booking-api/check-catalog.js:105`, `booking-api/check-catalog.js:114`
-**Issue:** `r.name` and `r.id` go into the headings and the table row unescaped. A name containing `|` or a newline would break the table in the committed checklist. The input is trusted catalog data, so the risk is low.
-**Fix:** Escape pipes and collapse whitespace when building cells, for example `String(n).replace(/\|/g, '\\|').replace(/\s+/g, ' ')`.
-
-### IN-02: Hard-coded colours in the new booking CSS
-
-**File:** `css/booking.css:426-432`
-**Issue:** `#2f6f5e` is repeated six times. CLAUDE.md says to use the `:root` design tokens instead of literal values. The same applies to the existing `#b3261e` in the neighbouring rule.
-**Fix:** Use the matching token from `css/styles.css`, or define one `--bk-accent` custom property in `booking.css` and reference it. The selected card has white text on that background, so re-check its contrast ratio against WCAG AA.
-
-### IN-03: `usableCalendar` accepts any `x@y` string that does not start with "replace"
-
-**File:** `booking-api/practitioners.js:138-152`
-**Issue:** A typo such as a missing domain suffix, or a not-yet-shared calendar ID without a `placeholder` flag, becomes "bookable" and is published. The first failure is then a 502 "Calendar unavailable" at slot time, not at boot. This is by design because sharing is verified in the launch checklist, but nothing at boot or in the report detects it.
-**Fix:** Optional hardening: tighten `CALENDAR_RE` to require a dot in the domain part (`/^[^@\s]+@[^@\s]+\.[^@\s]+$/`). Also consider a one-off authenticated `freeBusy` probe in check-catalog behind a flag.
+**File:** `booking-api/server.test.js:662-665`
+**Issue:** The test filters warnings on the `PAYHERE_MERCHANT_SECRET` substring and expects exactly one. The "missing merchant id" case only passes because the single warning message names both variables. A future per-variable warning split would break it for an unrelated reason. No test covers the notify route in the unconfigured state (see WR-01).
+**Fix:** Match on a stable prefix such as `'online payment is off'`. Add a notify-route case to the loop.
 
 ---
 
-_Reviewed: 2026-10-19_
+_Reviewed: 2026-10-20_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
