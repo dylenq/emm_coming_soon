@@ -1,11 +1,10 @@
 {
-  "_note": "Hours, prices and calendar IDs in this file are still placeholders, so every practitioner lists them under placeholder and online booking stays off. To make a practitioner bookable online, put the real value in and delete its name from that practitioner's placeholder list. To add the In person option, add a docUrl holding the practitioner's https link on doc.lk. Run node booking-api/check-catalog.js to see what is still missing. To try the online flow locally before real data exists, empty one placeholder list in your working copy and do not commit that change.",
+  "_note": "Hours, prices and calendar IDs in this file are still placeholders, so every practitioner lists them under placeholder and online booking stays off. To make a practitioner bookable online, put the real value in and delete its name from that practitioner's placeholder list. To add the In person option, add a docUrl holding the practitioner's https link on doc.lk. Run node booking-api/check-catalog.js to see what is still missing. To try the online flow locally before real data exists, empty one placeholder list in your working copy and do not commit that change. Nimethri is open on the staging test calendar until her real calendar ID arrives; replace it before launch.",
   "professionals": {
     "nimethri": { "name": "Nimethri Gunasekara", "calendarId": "dylenquyn2003@gmail.com",
       "hours": { "1": ["09:00","17:00"], "2": ["09:00","17:00"], "3": ["09:00","17:00"], "4": ["09:00","17:00"], "5": ["09:00","17:00"] },
       "bufferMin": 15, "minNoticeHours": 12,
-      "sessions": { "mindfulness-60": { "label": "Online session (60 min)", "minutes": 60, "priceLKR": 4000 } },
-      "placeholder": ["calendarId", "hours", "prices"] },
+      "sessions": { "mindfulness-60": { "label": "Online session (60 min)", "minutes": 60, "priceLKR": 4000 } } },
     "kavinda": { "name": "Dr. Kavinda De Silva", "calendarId": "REPLACE@group.calendar.google.com",
       "hours": { "1": ["09:00","17:00"] }, "bufferMin": 15, "minNoticeHours": 24,
       "sessions": { "consult-60": { "label": "Consultation (60 min)", "minutes": 60, "priceLKR": 4000 } },

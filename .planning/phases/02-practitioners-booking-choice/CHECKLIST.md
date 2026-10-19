@@ -22,7 +22,7 @@ Only field names and status appear here. Calendar IDs, email addresses and doc.l
 
 | Practitioner | Online | In person | Still missing for online |
 | --- | --- | --- | --- |
-| nimethri | no | no | calendarId, hours, prices |
+| nimethri | yes | no | - |
 | kavinda | no | no | calendarId, hours, prices |
 | don | no | no | calendarId, hours, prices |
 | ravindi | no | no | calendarId, hours, prices |
@@ -33,12 +33,12 @@ Only field names and status appear here. Calendar IDs, email addresses and doc.l
 ### nimethri - Nimethri Gunasekara
 
 - [x] name
-- [ ] calendarId - placeholder (flagged)
-- [ ] hours - placeholder (flagged)
+- [x] calendarId
+- [x] hours
 - [x] bufferMin
 - [x] minNoticeHours
 - [x] sessions
-- [ ] prices - placeholder (flagged)
+- [x] prices
 - [ ] docUrl (optional) - not set; the In person option stays hidden
 
 ### kavinda - Dr. Kavinda De Silva
