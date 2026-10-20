@@ -19,6 +19,7 @@ function fake({ inserts = [], gets = [] } = {}) {
   return { cal: { events: { insert: play(inserts, 'insert'), get: play(gets, 'get') } }, calls };
 }
 const rej = (reject) => ({ reject });
+const confRej = { status: 400, message: 'Invalid conference type value' };
 const ok = (data) => ({ data });
 
 test('insert uses a deterministic event id and asks for a Meet link', async () => {
@@ -62,7 +63,7 @@ test('transient failures are rethrown and never produce a plain duplicate', asyn
 
 test('the plain-event fallback is idempotent too', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const { cal, calls } = fake({ inserts: [rej({ status: 400 }), rej({ status: 409 })], gets: [ok({ id: eventId })] });
+  const { cal, calls } = fake({ inserts: [rej(confRej), rej({ status: 409 })], gets: [ok({ id: eventId })] });
   const out = await createEvent(args, { cal });
   assert.equal(calls.insert.length, 2);
   assert.equal(calls.get.length, 1);
@@ -71,7 +72,7 @@ test('the plain-event fallback is idempotent too', async (t) => {
 
 test('a failing plain-event fallback is rethrown', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const { cal } = fake({ inserts: [rej({ status: 400 }), rej({ status: 403 })] });
+  const { cal } = fake({ inserts: [rej(confRej), rej({ status: 403 })] });
   await assert.rejects(createEvent(args, { cal }));
 });
 
@@ -86,14 +87,14 @@ test('DEV_FAKE_CALENDAR short-circuits without touching the client', async (t) =
 
 test('every Calendar call carries an explicit request timeout', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const { cal, calls } = fake({ inserts: [rej({ status: 400 }), rej({ status: 409 })], gets: [ok({ id: eventId })] });
+  const { cal, calls } = fake({ inserts: [rej(confRej), rej({ status: 409 })], gets: [ok({ id: eventId })] });
   await createEvent(args, { cal });
   const all = [...calls.insert, ...calls.get];
   assert.equal(all.length, 3);
   for (const c of all) assert.equal(c.opts.timeout, 60000);
 });
 
-test('a 403 rate-limit rejection is transient, any other 403 is not', async (t) => {
+test('a 403 rate-limit rejection is transient, other permanent errors fail instead of falling back', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const limited = [
     { status: 403, errors: [{ reason: 'rateLimitExceeded' }] },
@@ -106,7 +107,19 @@ test('a 403 rate-limit rejection is transient, any other 403 is not', async (t) 
     assert.equal(calls.insert.length, 1);
     assert.equal(calls.get.length, 0);
   }
-  const { cal, calls } = fake({ inserts: [rej({ status: 403, errors: [{ reason: 'forbiddenForNonOrganizer' }], message: 'no' }), ok({ id: eventId })] });
+  // Permanent configuration errors must fail the job, not silently produce a Meet-less event.
+  const permanent = [
+    { status: 403, errors: [{ reason: 'forbiddenForNonOrganizer' }], message: 'no' },
+    { status: 404, message: 'Not Found' },
+    { status: 401, message: 'Invalid Credentials' },
+    { status: 400, message: 'Invalid value for start' },
+  ];
+  for (const err of permanent) {
+    const { cal, calls } = fake({ inserts: [rej(err), ok({ id: eventId })] });
+    await assert.rejects(createEvent(args, { cal }), (e) => e === err);
+    assert.equal(calls.insert.length, 1);
+  }
+  const { cal, calls } = fake({ inserts: [rej({ status: 400, errors: [{ reason: 'invalidConferenceType' }] }), ok({ id: eventId })] });
   const out = await createEvent(args, { cal });
   assert.equal(calls.insert.length, 2);
   assert.equal(out.meetLink, null);
@@ -121,7 +134,7 @@ test('a 409 that resolves to a cancelled event is a failure, not a recovery', as
 
 test('a cancelled event behind a 409 on the plain-event fallback is a failure too', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const { cal } = fake({ inserts: [rej({ status: 400 }), rej({ status: 409 })], gets: [ok({ id: eventId, status: 'cancelled' })] });
+  const { cal } = fake({ inserts: [rej(confRej), rej({ status: 409 })], gets: [ok({ id: eventId, status: 'cancelled' })] });
   await assert.rejects(createEvent(args, { cal }), /cancelled/);
 });
 

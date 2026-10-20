@@ -42,6 +42,13 @@ function isTransient(e) {
   return s === 403 && RATE_LIMIT_REASONS.includes(apiReason(e));
 }
 
+// Only a 400 that names the conference as the problem justifies a plain event. Anything else (401/403/404, an
+// unrelated 400) is a configuration error that a Meet-less event would hide, so it fails the job and alerts.
+function isConferenceRejection(e) {
+  if (httpStatus(e) !== 400) return false;
+  return apiReason(e) === 'invalidConferenceType' || /conference/i.test(String(e?.message ?? ''));
+}
+
 // Idempotent per booking: the event id is the booking UUID without dashes (valid base32hex), so retries hit the same event.
 // Google may accept a Meet request and attach the link a moment later (createRequest.status 'pending').
 const isPendingMeet = (data) => {
@@ -71,9 +78,8 @@ export async function createEvent({ calendarId, summary, description, start, end
     }, REQUEST_OPTIONS);
   } catch (e) {
     if (httpStatus(e) === 409) r = await existing();
-    else if (isTransient(e)) throw e;
+    else if (isTransient(e) || !isConferenceRejection(e)) throw e;
     else {
-      // Assumption (unverified without the live API): a calendar that cannot create Meet links answers with a non-transient 4xx.
       console.warn('Meet link not created, creating plain event:', e.message);
       try {
         r = await cal.events.insert({ calendarId, requestBody: body }, REQUEST_OPTIONS);
