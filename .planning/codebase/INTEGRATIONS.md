@@ -1,42 +1,46 @@
 ---
-last_mapped_commit: d5d83f6e7be2f53f061c4058db350d75a1ec1c2b
-last_mapped_at: 2026-10-18
+last_mapped_commit: 72d86767c83a5479a5dadf831ffa5cfa6eb20550
+last_mapped_at: 2026-10-20
 ---
 # External Integrations
 
-**Analysis Date:** 2026-10-18
+**Analysis Date:** 2026-10-20
 
 ## APIs & External Services
 
 **Payments:**
 - PayHere (Sri Lanka gateway) - hosted checkout for session bookings, LKR only
   - Implementation: `booking-api/payhere.js` (MD5 checkout hash, `md5sig` verification with `timingSafeEqual`)
-  - Checkout URL: `https://sandbox.payhere.lk/pay/checkout` or `https://www.payhere.lk/pay/checkout`, chosen by `PAYHERE_SANDBOX` (defaults to sandbox unless `"false"`)
-  - Auth: `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET`
+  - Checkout URL: `https://sandbox.payhere.lk/pay/checkout` or `https://www.payhere.lk/pay/checkout`, chosen by `PAYHERE_SANDBOX` (sandbox unless exactly `"false"`)
+  - Auth: `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET`. If either is unset, online payment is off and `POST /api/bookings` answers 503.
+  - Mode is exposed (non-secret) by `GET /api/config` as `{ payments: 'off' | 'sandbox' | 'live' }`; `booking-api/smoke.js` uses it to refuse `--book` against anything but sandbox.
 
 **Scheduling / Calendar:**
-- Google Calendar API v3 - free/busy lookups and event creation (with Google Meet link attempt, falls back to plain event)
+- Google Calendar API v3 - free/busy lookups and event creation (Google Meet link attempt, falls back to plain event)
   - SDK/Client: `googleapis` in `booking-api/calendar.js`
-  - Auth: service account key file at `GOOGLE_SERVICE_ACCOUNT_JSON` (`/run/secrets/google-sa.json`), scope `https://www.googleapis.com/auth/calendar`
-  - Per-professional calendar IDs in `booking-api/catalog.json` (nimethri, kavinda, don, ravindi, dianaka)
-  - Dev bypass: `DEV_FAKE_CALENDAR`
+  - Auth: service account key file at `GOOGLE_SERVICE_ACCOUNT_JSON` (`/run/secrets/google-sa.json`), scope `https://www.googleapis.com/auth/calendar`. Production startup (`booking-api/config.js`) requires it to be a readable regular file.
+  - Per-professional calendar IDs in `booking-api/catalog.json`; online bookability decided by `booking-api/practitioners.js` (`isOnlineBookable`); in-person links may only point at host `doc.lk`
+  - Dev bypass: `DEV_FAKE_CALENDAR` (refused in production)
 
 **Email:**
 - SMTP (e.g. Gmail app password) via `nodemailer` in `booking-api/mailer.js`
-  - Booking confirmation to client; contact-form messages to `CONTACT_TO`
-  - Auth: `SMTP_URL` (smtps URL with credentials), `MAIL_FROM`
-  - Confirmation silently skipped if `SMTP_URL` unset; contact form errors (502) if unconfigured
+  - Booking confirmation and slot-conflict mails to client; admin alert mails and contact-form messages to `CONTACT_TO`
+  - Auth: `SMTP_URL` (smtps URL with credentials, timeouts added by `smtpUrlWithTimeouts`), `MAIL_FROM`
+  - `SMTP_URL`, `MAIL_FROM`, `CONTACT_TO` are required in production; failed post-payment mails are retried by the job sweep (`booking-api/jobs.js`). Contact form errors if SMTP is unconfigured. Local option: `smtp://localhost?jsonTransport=true`.
 
 **Frontend CDN:**
-- cdnjs (Font Awesome 6.0.0) - loaded in page `<head>` of root HTML files
+- cdnjs (Font Awesome 6.0.0) - loaded in `<head>` of root HTML files
+
+**Deployment verification (outbound HTTP, own container):**
+- `booking-api/smoke.js` - `node smoke.js <BASE_URL> [--book] [--send-contact] [--site-url <origin>]`; 10 s timeouts; checks API routes, that blocked paths (`/.git/config`, `/.planning/ROADMAP.md`, `/server.js`, `/.env`, `/bookings.db`) return 403/404, the PayHere sandbox checkout fields, and optionally books a sandbox slot (test address `smoke-test@example.invalid`).
 
 ## Data Storage
 
 **Databases:**
-- SQLite (built-in `node:sqlite`), table `bookings`, WAL mode
-  - Connection: `DB_PATH` (`/data/bookings.db` in container; default `./bookings.db`)
+- SQLite (built-in `node:sqlite`), `bookings` table plus persisted job queue for post-payment work, WAL mode
+  - Connection: `DB_PATH` (set to `/data/bookings.db` by `Dockerfile`; default `./bookings.db`)
   - Client: raw SQL via `DatabaseSync` in `booking-api/db.js`; transactions use `BEGIN IMMEDIATE`
-  - Persistence: Docker named volume `booking-data`
+  - Persistence: Docker named volume `booking-data` (must be owned by uid 1000; see `docker-compose.casaos.yml` header)
 
 **File Storage:**
 - Local filesystem only (static assets in `images/`)
@@ -48,7 +52,7 @@ last_mapped_at: 2026-10-18
 
 **Auth Provider:**
 - None for end users (no accounts). Booking status endpoint is keyed by unguessable UUID (`GET /api/bookings/:id`).
-- PayHere notify authenticated by signature; Google via service account.
+- PayHere notify authenticated by `md5sig` signature; Google via service account; CORS restricted to `SITE_ORIGIN`.
 
 ## Monitoring & Observability
 
@@ -56,35 +60,40 @@ last_mapped_at: 2026-10-18
 - None
 
 **Logs:**
-- `console.log/warn/error` to container stdout (`booking-api/server.js`); paid-booking conflicts logged as `PAID BOOKING CONFLICT`
+- `console.log/warn/error` to container stdout (`booking-api/server.js`). Startup prints `config warning:` / `config error:` lines (variable names only) from `booking-api/config.js`, plus catalog gap lines from `catalogWarnings` (practitioner ids and field names only). Paid-booking conflicts logged as `PAID BOOKING CONFLICT`.
+
+**Health/verification:**
+- `GET /api/config` (payment mode) and `booking-api/smoke.js`; no dedicated health endpoint or Docker `HEALTHCHECK` detected.
 
 ## CI/CD & Deployment
 
 **Hosting:**
-- Docker/CasaOS (`docker-compose.casaos.yml`, `Dockerfile`) at `emm.yeetserver.org`; Vercel config present (`vercel.json`)
+- Docker/CasaOS (`docker-compose.casaos.yml`, `Dockerfile`) at `emm.yeetserver.org`; Vercel config present (`vercel.json`, static only)
 
 **CI Pipeline:**
 - None detected (no `.github/`)
 
 ## Environment Configuration
 
-**Required env vars:**
-- `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET`, `SITE_ORIGIN`, `API_BASE_URL`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `SMTP_URL`, `MAIL_FROM`, `CONTACT_TO`
-- Optional: `PORT`, `TZ`, `PAYHERE_SANDBOX`, `TRUST_PROXY`, `DB_PATH`, `STATIC_DIR`, `DEV_FAKE_CALENDAR`
+**Required env vars (production, enforced by `booking-api/config.js`):**
+- `NODE_ENV=production` (set by `Dockerfile` and pinned in `docker-compose.casaos.yml`), `SITE_ORIGIN`, `API_BASE_URL`, `SMTP_URL`, `MAIL_FROM`, `CONTACT_TO`, `GOOGLE_SERVICE_ACCOUNT_JSON`
+- Optional/conditional: `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` (payments off without them), `PAYHERE_SANDBOX`, `PORT`, `TZ`, `TRUST_PROXY`, `DB_PATH`, `STATIC_DIR`
+- Forbidden in production: non-empty `DEV_FAKE_CALENDAR`
+- Build-time: `SITE_URL` (else `site.config.json` `siteUrl`) for `_partials/sync.py`
 
 **Secrets location:**
-- `booking-api/.env` and `booking-api/google-sa.json` on the server (gitignored/dockerignored; never baked into the image)
+- `booking-api/.env` and `booking-api/google-sa.json` on the server (gitignored and dockerignored; never baked into the image)
 
 ## Webhooks & Callbacks
 
 **Incoming:**
-- `POST /api/payhere/notify` - PayHere payment notification (urlencoded); on `status_code=2` marks booking paid, creates calendar event, sends confirmation
-- Own API consumed by the site (same origin): `GET /api/catalog`, `GET /api/slots`, `POST /api/bookings`, `GET /api/bookings/:id`, `POST /api/contact` (honeypot field `website`, 5 msgs/10 min per IP)
+- `POST /api/payhere/notify` - PayHere payment notification (urlencoded); on `status_code=2` marks booking paid and enqueues persisted post-payment work (calendar event, confirmation mail, admin alerts), retried with backoff (`booking-api/jobs.js`, up to 6 attempts)
+- Own API consumed by the site (same origin): `GET /api/config`, `GET /api/catalog`, `GET /api/slots`, `POST /api/bookings`, `GET /api/bookings/:id`, `POST /api/contact` (honeypot field `website`, in-memory per-IP rate limit)
 
 **Outgoing:**
 - PayHere redirects: `return_url` `${SITE_ORIGIN}/booking-confirmed.html?id=...`, `cancel_url` `${SITE_ORIGIN}/booking-cancelled.html`, `notify_url` `${API_BASE_URL}/api/payhere/notify`
-- Port 8092 is a transitional alias for the old `emm-api.yeetserver.org` notify target
+- Port 8092 is a transitional alias for the old `emm-api.yeetserver.org` notify target (remove once retired)
 
 ---
 
-*Integration audit: 2026-10-18*
+*Integration audit: 2026-10-20*
