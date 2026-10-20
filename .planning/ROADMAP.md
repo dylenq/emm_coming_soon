@@ -116,7 +116,7 @@ Plans:
 
 **Plans**: TBD
 - [x] 05-01-PLAN.md
-- [ ] 05-02-PLAN.md
+- [x] 05-02-PLAN.md
 
 ## Progress
 
@@ -126,4 +126,4 @@ Plans:
 | 2. Practitioners & Booking Choice | 5/5 | In Progress | - |
 | 3. Secrets & Container Hardening | 2/2 | In Progress | - |
 | 4. Content, Cleanup & SEO | 2/2 | In Progress | - |
-| 5. Launch | 1/2 | In Progress | - |
+| 5. Launch | 2/2 | In Progress | - |
