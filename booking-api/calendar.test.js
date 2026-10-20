@@ -124,3 +124,28 @@ test('a cancelled event behind a 409 on the plain-event fallback is a failure to
   const { cal } = fake({ inserts: [rej({ status: 400 }), rej({ status: 409 })], gets: [ok({ id: eventId, status: 'cancelled' })] });
   await assert.rejects(createEvent(args, { cal }), /cancelled/);
 });
+
+const pending = { id: eventId, conferenceData: { createRequest: { status: { statusCode: 'pending' } } } };
+const noWait = async () => {};
+
+test('a pending Meet request is re-read until the link appears', async () => {
+  const { cal, calls } = fake({ inserts: [ok(pending)], gets: [ok(pending), ok({ id: eventId, hangoutLink: 'https://meet.example/late' })] });
+  const out = await createEvent(args, { cal, sleep: noWait });
+  assert.equal(calls.insert.length, 1);
+  assert.equal(calls.get.length, 2);
+  assert.deepEqual(out, { eventId, meetLink: 'https://meet.example/late' });
+});
+
+test('a Meet request that stays pending gives up after a bounded number of reads', async () => {
+  const { cal, calls } = fake({ inserts: [ok(pending)], gets: [ok(pending), ok(pending), ok(pending), ok(pending)] });
+  const out = await createEvent(args, { cal, sleep: noWait });
+  assert.equal(calls.get.length, 3);
+  assert.deepEqual(out, { eventId, meetLink: null });
+});
+
+test('an event with no link and no pending request is not polled', async () => {
+  const { cal, calls } = fake({ inserts: [ok({ id: eventId })] });
+  const out = await createEvent(args, { cal, sleep: noWait });
+  assert.equal(calls.get.length, 0);
+  assert.equal(out.meetLink, null);
+});

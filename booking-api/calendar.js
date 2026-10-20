@@ -43,6 +43,14 @@ function isTransient(e) {
 }
 
 // Idempotent per booking: the event id is the booking UUID without dashes (valid base32hex), so retries hit the same event.
+// Google may accept a Meet request and attach the link a moment later (createRequest.status 'pending').
+const isPendingMeet = (data) => {
+  const st = data?.conferenceData?.createRequest?.status;
+  return st === 'pending' || st?.statusCode === 'pending';
+};
+const MEET_POLLS = 3;
+const MEET_POLL_MS = 1500;
+
 export async function createEvent({ calendarId, summary, description, start, end, bookingId }, deps = {}) {
   if (process.env.DEV_FAKE_CALENDAR) return { eventId: 'dev-' + bookingId, meetLink: 'https://meet.google.com/dev-fake' };
   const cal = deps.cal ?? client();
@@ -74,6 +82,12 @@ export async function createEvent({ calendarId, summary, description, start, end
         else throw e2;
       }
     }
+  }
+  // Bounded follow-up: re-read the event while Google still reports the Meet request as pending.
+  const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  for (let i = 0; i < MEET_POLLS && !r.data.hangoutLink && isPendingMeet(r.data); i += 1) {
+    await sleep(MEET_POLL_MS);
+    r = await existing();
   }
   return { eventId: r.data.id, meetLink: r.data.hangoutLink ?? null };
 }
