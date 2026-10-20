@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Secrets & Container Hardening
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-10-20T07:31:30.874Z"
-last_activity: 2026-10-19
-last_activity_desc: Phase 02 execution started
-state_head: 8695d05c619b3e3d4fe92d6446dfe17ebb1437cd
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-10-20T07:37:43.710Z"
+last_activity: 2026-10-20
+last_activity_desc: Phase 3 execution started
+state_head: f2e72beb3176b8ffb246b40caef73034cfdb39b5
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
   percent: 20
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-18)
 
 **Core value:** A client can book and pay for an online session with a real practitioner and reliably receive a confirmed calendar slot with a Meet link — or, for an in-person visit, get sent to the right doc.lk page.
-**Current focus:** Phase 02 — Practitioners & Booking Choice
+**Current focus:** Phase 3 — Secrets & Container Hardening
 
 ## Current Position
 
-Phase: 3 (Secrets & Container Hardening) — READY TO EXECUTE
-Plan: 5 of 5
+Phase: 3 (Secrets & Container Hardening) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-10-19 — Phase 02 execution started
+Last activity: 2026-10-20 — Phase 3 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -63,6 +63,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 02 P02 | 13 min | 2 tasks | 4 files |
 | Phase 02 P03 | 11 min | 2 tasks | 5 files |
 | Phase 02 P04 | 10min | 2 tasks | 2 files |
+| Phase 03 P01 | 15min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Plan 02-03: two practitioners sharing one usable calendar ID are a warning in the report and the checklist, not a block; REPLACE placeholders and flagged calendars do not warn (DATA-03)
 - [Phase 02]: 02-04: nimethri open on staging test calendar until real calendar ID arrives; Ravindi rate line kept
 - [Phase 02]: 02-05: Missing PayHere config returns 503 before insert (no orphaned hold); local preview loads the API env file
+- [Phase 03]: checkEnv runs only from the entry block; production exits 1, dev warns; PayHere stays degrade-only
 
 ### Pending Todos
 
@@ -117,6 +119,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-19T19:48:23.773Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-10-20T07:37:43.693Z
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None
