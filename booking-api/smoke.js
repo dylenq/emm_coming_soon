@@ -24,31 +24,119 @@ export function parseArgs(argv) {
   return out;
 }
 
-export async function runSmoke({ baseUrl, log = console.log, fetchImpl = fetch }) {
+const SANDBOX_ACTION = 'https://sandbox.payhere.lk/pay/checkout';
+const CHECKOUT_FIELDS = ['merchant_id', 'order_id', 'amount', 'currency', 'hash', 'notify_url', 'return_url'];
+const BLOCKED_PATHS = ['/.git/config', '/.planning/ROADMAP.md'];
+const TEST_EMAIL = 'smoke-test@example.invalid';
+const SLOT_DAYS = 14;
+
+export async function runSmoke({ baseUrl, book = false, sendContact = false, siteUrl, log = console.log, fetchImpl = fetch }) {
   const results = [];
   // Every check logs exactly one line; reasons hold status codes and field names only, never bodies or secrets.
   async function check(name, fn) {
     try {
-      await fn();
+      const note = await fn();
       results.push({ name, ok: true });
-      log(`PASS ${name}`);
+      log(typeof note === 'string' ? `${note} ${name}` : `PASS ${name}`);
     } catch (e) {
       results.push({ name, ok: false });
       log(`FAIL ${name}: ${e?.message ?? 'error'}`);
     }
   }
-  const get = (path) => fetchImpl(baseUrl + path, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'manual' });
+  const send = (path, init = {}) => fetchImpl(baseUrl + path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'manual' });
+  const get = (path) => send(path);
   const expectStatus = async (path, want = 200) => {
     const res = await get(path);
     if (res.status !== want) throw new Error(`${path} answered ${res.status}`);
     return res;
   };
+  // POSTs live only here, so the default (read-only) run cannot reach them.
+  const postJson = (path, body) => send(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-  await check('home page', () => expectStatus('/'));
-  await check('catalog', async () => {
-    const list = await (await expectStatus('/api/catalog')).json();
-    if (!Array.isArray(list) || list.length < 1) throw new Error('no practitioners');
+  let homeHtml = '';
+  let sitemap = '';
+  let catalog = [];
+  let found = null; // { pro, type, start } for --book
+  let stopped = false;
+
+  await check('home page', async () => { homeHtml = await (await expectStatus('/')).text(); });
+  await check('professionals page', async () => { await expectStatus('/professionals.html'); });
+  await check('sitemap', async () => { sitemap = await (await expectStatus('/sitemap.xml')).text(); });
+  await check('canonical tag', async () => {
+    // The domain is a launch-time choice, so it comes from the sitemap (or --site-url), not from BASE_URL.
+    const loc = sitemap.match(/<loc>\s*([^<\s]+)\s*<\/loc>/)?.[1];
+    let origin;
+    try { origin = new URL(siteUrl ?? loc).origin; } catch { throw new Error('no site domain (sitemap loc or --site-url)'); }
+    const tag = homeHtml.match(/<link\b[^>]*\brel=["']canonical["'][^>]*>/i)?.[0];
+    const href = tag?.match(/\bhref=["']([^"']+)["']/i)?.[1];
+    if (!href) throw new Error('no canonical link on /');
+    if (!href.startsWith(origin)) throw new Error('canonical is not on the configured domain');
   });
+  for (const path of BLOCKED_PATHS) {
+    await check(`blocked ${path}`, async () => {
+      const res = await get(path);
+      if (res.status === 200) throw new Error(`${path} is publicly readable (200)`);
+    });
+  }
+  await check('catalog', async () => {
+    catalog = await (await expectStatus('/api/catalog')).json();
+    if (!Array.isArray(catalog) || catalog.length < 1) throw new Error('no practitioners');
+  });
+  await check('open slots in 14 days', async () => {
+    const pro = catalog.find((p) => p.online === true && p.sessions?.length);
+    if (!pro) throw new Error('no online-bookable practitioner');
+    const type = pro.sessions[0].id;
+    let lastStatus = 'none';
+    for (let i = 0; i < SLOT_DAYS; i += 1) {
+      const date = new Date(Date.now() + i * 86400e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+      const res = await get(`/api/slots?pro=${encodeURIComponent(pro.id)}&type=${encodeURIComponent(type)}&date=${date}`);
+      lastStatus = res.status;
+      if (res.status !== 200) continue;
+      const { slots } = await res.json().catch(() => ({}));
+      if (Array.isArray(slots) && slots.length >= 1) { found = { pro: pro.id, type, start: slots[0] }; return; }
+    }
+    throw new Error(`no slot found in ${SLOT_DAYS} days (last status ${lastStatus})`);
+  });
+  await check('doc.lk links', async () => {
+    const urls = catalog.map((p) => p.docUrl).filter(Boolean);
+    if (!urls.length) return 'SKIP';
+    for (const u of urls) {
+      let url;
+      try { url = new URL(u); } catch { throw new Error('a docUrl is not a valid URL'); }
+      if (url.protocol !== 'https:' || (url.hostname !== 'doc.lk' && url.hostname !== 'www.doc.lk')) throw new Error('a docUrl is not an https doc.lk link');
+    }
+  });
+
+  if (book) {
+    log('WARN --book leaves a pending booking that holds the slot for 10 minutes');
+    await check('booking checkout (sandbox)', async () => {
+      if (!found) throw new Error('no open slot to book');
+      const res = await postJson('/api/bookings', {
+        pro: found.pro, type: found.type, start: found.start,
+        name: 'Smoke Test', email: TEST_EMAIL, phone: '0770000000', notes: 'automated smoke test, ignore',
+      });
+      if (res.status !== 200) throw new Error(`POST /api/bookings answered ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      // Never submit the form: a live action here means the deployment is not in sandbox mode.
+      if (body.action !== SANDBOX_ACTION) { stopped = true; throw new Error('non-sandbox checkout refused'); }
+      const missing = CHECKOUT_FIELDS.filter((k) => !body.fields?.[k]);
+      if (missing.length) throw new Error(`checkout fields missing: ${missing.join(', ')}`);
+      if (!body.id) throw new Error('no booking id');
+    });
+  }
+
+  if (sendContact && !stopped) {
+    await check('contact form', async () => {
+      const res = await postJson('/api/contact', {
+        name: 'Smoke Test', email: TEST_EMAIL, subject: 'Smoke test',
+        message: '[SMOKE TEST - please ignore] automated check of the contact form.', website: '',
+      });
+      if (res.status !== 200) throw new Error(`POST /api/contact answered ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      if (body.ok !== true) throw new Error('response was not ok');
+    });
+    log('NOTE contact delivery is a manual check: look for the test message in the CONTACT_TO inbox');
+  }
 
   const failures = results.filter((r) => !r.ok).length;
   return { failures, results };
