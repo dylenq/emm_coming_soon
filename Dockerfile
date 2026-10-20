@@ -6,8 +6,8 @@ WORKDIR /app
 # DB_PATH puts the bookings database on the /data volume so it survives container recreate.
 ENV NODE_ENV=production STATIC_DIR=/app/public PORT=3000 DB_PATH=/data/bookings.db
 
-# Dependencies install as root, before USER node.
-COPY --chown=node:node booking-api/package.json booking-api/package-lock.json ./
+# Dependencies install as root and node_modules stays root-owned but readable (no recursive chown, which would double the layer).
+COPY booking-api/package.json booking-api/package-lock.json ./
 RUN npm ci --omit=dev
 COPY --chown=node:node booking-api/ ./
 
@@ -18,7 +18,7 @@ COPY --chown=node:node js/ /app/public/js/
 COPY --chown=node:node images/ /app/public/images/
 
 # Created before VOLUME so a new named volume inherits node ownership.
-RUN mkdir -p /data && chown -R node:node /app /data
+RUN mkdir -p /data && chown node:node /data
 VOLUME /data
 EXPOSE 3000
 USER node

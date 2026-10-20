@@ -50,7 +50,10 @@ const lines = dockerfile.split('\n').map((l) => l.trim());
 test('Dockerfile runs as node in production mode with an owned /data', () => {
   assert.ok(lines.includes('USER node'));
   assert.ok(lines.some((l) => /^ENV\b.*\bNODE_ENV=production\b/.test(l)));
-  assert.match(dockerfile, /chown -R node:node [^\n]*\/data/);
+  assert.match(dockerfile, /mkdir -p \/data && chown node:node \/data(\s|$)/);
+  assert.doesNotMatch(dockerfile, /chown -R[^\n]*\/app/, 'recursive chown of /app doubles the node_modules layer');
+  const npmCi = lines.findIndex((l) => /^RUN npm ci\b/.test(l));
+  assert.ok(npmCi >= 0 && npmCi < lines.findIndex((l) => l === 'USER node'));
   const idx = (re) => lines.findIndex((l) => re.test(l));
   assert.ok(idx(/^USER node$/) < idx(/^CMD /));
 });
