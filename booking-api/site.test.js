@@ -76,3 +76,20 @@ test('sync.py honours SITE_URL, is idempotent and rejects invalid origins', (t) 
     assert.deepEqual(snap(), after1, `${bad} must not change files`);
   }
 });
+
+test('sync.py ACTIVE_MAP has no entry for a missing page', () => {
+  const block = read('_partials/sync.py').match(/ACTIVE_MAP = \{([\s\S]*?)\n\}/)[1];
+  const keys = [...block.matchAll(/"([^"]+\.html)":/g)].map((m) => m[1]);
+  assert.ok(keys.length > 0);
+  for (const k of keys) assert.ok(existsSync(join(root, k)), `${k} does not exist`);
+});
+
+test('Dockerfile copies sitemap.xml in the static allowlist and nothing sensitive', () => {
+  const docker = read('Dockerfile');
+  const line = docker.split('\n').find((l) => l.startsWith('COPY') && l.includes('*.html'));
+  assert.ok(line, 'static allowlist COPY line');
+  assert.match(line, /--chown=node:node/);
+  assert.ok(line.split(/\s+/).includes('sitemap.xml'));
+  assert.ok(line.trim().endsWith('/app/public/'));
+  assert.doesNotMatch(docker, /site\.config\.json|_partials/);
+});
