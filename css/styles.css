@@ -983,31 +983,6 @@ img {
   text-align: center;
 }
 
-/* Content Placeholder Styles */
-.content-placeholder {
-  text-align: center;
-  padding: var(--space-3xl) var(--space-xl);
-  background: var(--background-secondary);
-  border-radius: var(--radius-xl);
-  border: 2px dashed var(--border-color);
-  margin: var(--space-2xl) 0;
-}
-
-.content-placeholder h2 {
-  color: var(--text-primary);
-  margin-bottom: var(--space-lg);
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  text-align: center;
-}
-
-.content-placeholder p {
-  color: var(--text-secondary);
-  font-size: clamp(1rem, 2vw, 1.125rem);
-  max-width: 600px;
-  margin: 0 auto;
-  text-align: center;
-}
-
 /* Contact Page */
 .contact-grid {
   display: grid;
@@ -2657,12 +2632,10 @@ textarea:focus {
 }
 
 /* Graceful empty-image handling.
-   Round 1 removed the broken /placeholder.svg references on the About page,
-   leaving an empty grid column. Collapse the column when no <img> is present
-   so the text fills the row. Uses :has() — supported in all evergreen
+   Collapse the director image column when no <img> is present so the text
+   fills the row. Uses :has() — supported in all evergreen
    browsers since 2023. */
-.director-image:not(:has(img)),
-.story-image:not(:has(img)) {
+.director-image:not(:has(img)) {
   display: none;
 }
 
