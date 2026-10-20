@@ -27,10 +27,10 @@
 
 ### Secrets & Config
 
-- [ ] **SEC-01**: The leaked PayHere sandbox secret is rotated and the git-history exposure is documented
+- [x] **SEC-01**: The leaked PayHere sandbox secret is rotated and the git-history exposure is documented
 - [x] **SEC-02**: The server refuses to start when a required env var is missing
 - [x] **SEC-03**: `DEV_FAKE_CALENDAR` cannot be enabled in production
-- [ ] **SEC-04**: The container runs as a non-root user and ships only site + API files (allowlist, not the whole repo)
+- [x] **SEC-04**: The container runs as a non-root user and ships only site + API files (allowlist, not the whole repo)
 
 ### Tests
 
@@ -90,10 +90,10 @@
 | PAY-01 | Phase 1 | Complete |
 | PAY-02 | Phase 1 | Complete |
 | PAY-03 | Phase 1 | Complete |
-| SEC-01 | Phase 3 | Pending |
+| SEC-01 | Phase 3 | Complete |
 | SEC-02 | Phase 3 | Complete |
 | SEC-03 | Phase 3 | Complete |
-| SEC-04 | Phase 3 | Pending |
+| SEC-04 | Phase 3 | Complete |
 | TEST-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Complete |
 | TEST-03 | Phase 2 | Complete |

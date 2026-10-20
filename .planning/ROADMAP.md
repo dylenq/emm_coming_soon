@@ -83,7 +83,7 @@ Plans:
 
 **Plans**: TBD
 - [x] 03-01-PLAN.md
-- [ ] 03-02-PLAN.md
+- [x] 03-02-PLAN.md
 
 ### Phase 4: Content, Cleanup & SEO
 
@@ -119,6 +119,6 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Reliable Payments | 3/3 | Complete    | 2026-10-18 |
 | 2. Practitioners & Booking Choice | 5/5 | In Progress | - |
-| 3. Secrets & Container Hardening | 1/2 | In Progress | - |
+| 3. Secrets & Container Hardening | 2/2 | In Progress | - |
 | 4. Content, Cleanup & SEO | 0/TBD | Not started | - |
 | 5. Launch | 0/TBD | Not started | - |
