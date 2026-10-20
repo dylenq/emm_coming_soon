@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import net from 'node:net';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -799,6 +799,11 @@ test('a booking paid before its practitioner was gated still gets its event and 
   assert.equal(stubs.calls.sendConfirmation[0].to, 'ana@x.lk');
 });
 
+const PROD_ENV = {
+  NODE_ENV: 'production', SITE_ORIGIN: 'https://site.test', API_BASE_URL: 'https://site.test',
+  SMTP_URL: 'smtp://localhost?jsonTransport=true', MAIL_FROM: 'EMM <a@site.test>', CONTACT_TO: 'owner@site.test', PAYHERE_SANDBOX: 'false',
+};
+
 // Runs the real entry to completion with an explicit env (never a spread of process.env) in an empty temp dir.
 function runEntry(env) {
   const dir = mkdtempSync(join(tmpdir(), 'emm-cfg-'));
@@ -823,4 +828,56 @@ test('production start never echoes a variable value', () => {
   assert.equal(res.status, 1);
   assert.ok(!res.stderr.includes('leak-canary'));
   assert.ok(!res.stdout.includes('leak-canary'));
+});
+
+test('production with the fake calendar on (even \'0\') refuses to start naming DEV_FAKE_CALENDAR', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'emm-key-'));
+  const key = join(dir, 'key.json');
+  writeFileSync(key, '');
+  const res = runEntry({ ...PROD_ENV, GOOGLE_SERVICE_ACCOUNT_JSON: key, DEV_FAKE_CALENDAR: '0' });
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /config error: DEV_FAKE_CALENDAR/);
+});
+
+// Starts the real entry, waits for /api/catalog, and returns { stderr, status } of that request. Kills the child after.
+async function startEntry(t, env) {
+  const dir = mkdtempSync(join(tmpdir(), 'emm-run-'));
+  const port = await freePort();
+  const child = spawn(process.execPath, [fileURLToPath(new URL('./server.js', import.meta.url))], {
+    cwd: dir, stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, PORT: String(port), DB_PATH: join(dir, 'run.db') },
+  });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit');
+      child.kill();
+      await exited;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${port}`;
+  await until(async () => { try { return (await fetch(base + '/api/catalog')).ok; } catch { return false; } }, 15000, () => stderr);
+  const res = await fetch(base + '/api/catalog');
+  return { status: res.status, stderr: () => stderr };
+}
+
+test('dev preview shaped like emm-local (fake calendar, blank SMTP_URL) starts and only warns', async (t) => {
+  const run = await startEntry(t, {
+    DEV_FAKE_CALENDAR: '1', SMTP_URL: '', SITE_ORIGIN: 'http://localhost:3000', API_BASE_URL: 'http://localhost:3000', PAYHERE_SANDBOX: 'true',
+  });
+  assert.equal(run.status, 200);
+  assert.match(run.stderr(), /config warning/);
+  assert.doesNotMatch(run.stderr(), /config error/);
+});
+
+test('a valid production env starts and answers /api/catalog', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'emm-key-'));
+  const key = join(dir, 'key.json');
+  writeFileSync(key, '');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = await startEntry(t, { ...PROD_ENV, GOOGLE_SERVICE_ACCOUNT_JSON: key });
+  assert.equal(run.status, 200);
+  assert.doesNotMatch(run.stderr(), /config error/);
 });
