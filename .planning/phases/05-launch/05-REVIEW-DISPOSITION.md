@@ -33,11 +33,11 @@ findings:
     title: "Rollback step leaves a detached HEAD and ignores DB schema migrations"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Test quality gaps"
-open: 8
+open: 7
 total: 8
-recorded: 2026-10-20T08:49:55.303Z
+recorded: 2026-10-20T10:25:38.511Z
 ---
 
 # Phase 05: Code Review Disposition
@@ -51,7 +51,7 @@ recorded: 2026-10-20T08:49:55.303Z
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
-| IN-04 | info | open | - |
+| IN-04 | info | fixed | 05-REVIEW-FIX.md |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
