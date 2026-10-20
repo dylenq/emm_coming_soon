@@ -11,6 +11,10 @@ Open items that need a person, not code. The Phase 5 launch checklist absorbs th
   The empty placeholder slots were removed in Phase 4; add the sections back once photos arrive.
 - [ ] **Supply a business contact email.** Owner: the client. Status: open.
   `contact.html` still shows a personal Gmail address; replace it with a business contact address.
+- [ ] **Confirm or replace the About "Our Story" timeline.** Owner: the client. Status: open.
+  `about.html` (Our Story section) still has template copy that has not been checked: a 2009 founding by "Dr. Sarah Johnson", milestones in 2012, 2018 and 2024, and "Serving 500+ clients". Send the real founder, dates and figures, or approve removing the section.
+- [ ] **Review the rest of the site copy before launch.** Owner: the client. Status: open.
+  Check the practitioner names and credentials on `professionals.html`, the six article teasers on `blog.html` (do the articles exist?), and the generic claims on `index.html`. Anything not confirmed gets removed or rewritten.
 
 ## Operator / developer actions
 
