@@ -798,3 +798,29 @@ test('a booking paid before its practitioner was gated still gets its event and 
   assert.equal(stubs.calls.sendConfirmation.length, 1);
   assert.equal(stubs.calls.sendConfirmation[0].to, 'ana@x.lk');
 });
+
+// Runs the real entry to completion with an explicit env (never a spread of process.env) in an empty temp dir.
+function runEntry(env) {
+  const dir = mkdtempSync(join(tmpdir(), 'emm-cfg-'));
+  const res = spawnSync(process.execPath, [fileURLToPath(new URL('./server.js', import.meta.url))], { cwd: dir, timeout: 10000, encoding: 'utf8', env });
+  const files = readdirSync(dir);
+  rmSync(dir, { recursive: true, force: true });
+  return { ...res, files };
+}
+
+test('production start with every required variable missing exits 1 naming each one, before any database exists', () => {
+  const res = runEntry({ NODE_ENV: 'production', PORT: '0' });
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /config error/);
+  for (const name of ['SITE_ORIGIN', 'API_BASE_URL', 'SMTP_URL', 'MAIL_FROM', 'CONTACT_TO', 'GOOGLE_SERVICE_ACCOUNT_JSON']) {
+    assert.ok(res.stderr.split('\n').some((l) => l.startsWith('config error') && l.includes(name)), `no config error line for ${name}`);
+  }
+  assert.deepEqual(res.files, [], 'a database file was created before the config check');
+});
+
+test('production start never echoes a variable value', () => {
+  const res = runEntry({ NODE_ENV: 'production', PORT: '0', SMTP_URL: 'smtp://user:leak-canary@host' });
+  assert.equal(res.status, 1);
+  assert.ok(!res.stderr.includes('leak-canary'));
+  assert.ok(!res.stdout.includes('leak-canary'));
+});
