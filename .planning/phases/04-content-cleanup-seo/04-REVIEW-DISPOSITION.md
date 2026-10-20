@@ -17,7 +17,7 @@ findings:
     title: "Tests hard-code page counts, so adding a page breaks the suite for the wrong reason"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Orphaned CSS left after wizard removal"
   - id: IN-02
     severity: info
@@ -27,9 +27,9 @@ findings:
     severity: info
     disposition: open
     title: "ORIGIN_RE is looser than its error message claims"
-open: 6
+open: 5
 total: 6
-recorded: 2026-10-20T08:14:49.526Z
+recorded: 2026-10-20T10:25:37.979Z
 ---
 
 # Phase 04: Code Review Disposition
@@ -39,7 +39,7 @@ recorded: 2026-10-20T08:14:49.526Z
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
 | WR-03 | warning | open | - |
-| IN-01 | info | open | - |
+| IN-01 | info | fixed | 04-REVIEW-FIX.md |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 
