@@ -55,6 +55,10 @@ test('Dockerfile runs as node in production mode with an owned /data', () => {
   assert.ok(idx(/^USER node$/) < idx(/^CMD /));
 });
 
+test('Dockerfile keeps the bookings database on the /data volume', () => {
+  assert.ok(lines.some((l) => /^ENV\b.*\bDB_PATH=\/data\/bookings\.db(\s|$)/.test(l)));
+});
+
 test('Dockerfile copies an explicit allowlist, not the whole repo', () => {
   assert.doesNotMatch(dockerfile, /rm -rf/);
   const copies = lines.filter((l) => l.startsWith('COPY '));

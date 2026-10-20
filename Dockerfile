@@ -3,7 +3,8 @@
 FROM node:24-alpine
 WORKDIR /app
 # NODE_ENV=production switches on the startup config enforcement (booking-api/config.js).
-ENV NODE_ENV=production STATIC_DIR=/app/public PORT=3000
+# DB_PATH puts the bookings database on the /data volume so it survives container recreate.
+ENV NODE_ENV=production STATIC_DIR=/app/public PORT=3000 DB_PATH=/data/bookings.db
 
 # Dependencies install as root, before USER node.
 COPY --chown=node:node booking-api/package.json booking-api/package-lock.json ./
