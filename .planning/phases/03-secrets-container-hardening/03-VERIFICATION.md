@@ -15,7 +15,7 @@ covered_files:
   - booking-api/server.js
   - docker-compose.casaos.yml
   - docs/CLIENT-ACTIONS.md
-covered_digest: "v2:sha256:df2547c4a9355db13d4c2cea946eb9f0148c6fc4b64c23b4503581503fc94878"
+covered_digest: "v2:sha256:f29911658f631daecc7fcaee8c60609ebd6e922693dbf46b22b5c0843c8d3818"
 behavior_unverified: 0
 human_verification:
   - test: "Client rotates the PayHere sandbox merchant secret in the PayHere dashboard, updates PAYHERE_MERCHANT_SECRET in booking-api/.env on the server, restarts the container"
@@ -34,7 +34,7 @@ human_verification:
 **Phase Goal:** The deployed service cannot start in an unsafe configuration and exposes only what it should
 **Verified:** 2026-10-20
 **Status:** human_needed (no code gaps found; two success criteria need out-of-band confirmation)
-**Re-verification:** No, initial verification
+**Re-verification:** Yes, digest refresh after later commits (see Re-check note)
 
 ## Goal Achievement
 
@@ -55,7 +55,7 @@ human_verification:
 |----------|--------|---------|
 | `booking-api/config.js` | VERIFIED | Substantive pure `checkEnv`, names only, never values; file-readable check requires regular file |
 | `booking-api/server.js` | VERIFIED | Entry block calls `checkEnv` before DB/listen; `createApp` does not call it |
-| `booking-api/config.test.js`, `container.test.js` | VERIFIED | Present; `config.test.js` + `container.test.js` 18 pass; full suite 168 pass / 0 fail (re-run by verifier) |
+| `booking-api/config.test.js`, `container.test.js` | VERIFIED | Present; `config.test.js` + `container.test.js` 18 pass; full suite 168 pass / 0 fail at first verification; 221 pass / 0 fail at re-check |
 | `Dockerfile`, `.dockerignore`, `docker-compose.casaos.yml` | VERIFIED (static) | Non-root, allowlist, DB_PATH on /data volume, NODE_ENV pinned |
 | `03-SECRET-EXPOSURE.md`, `docs/CLIENT-ACTIONS.md` | VERIFIED | Present, no secret value recorded |
 
@@ -92,7 +92,18 @@ No TBD/FIXME/XXX blockers found in the phase-modified code. Code review: WR-01..
 
 No code gaps. Phase is not `passed` because SC1 (rotation) is outside the codebase and SC4's runtime claim (non-root, image contents) was only verified statically. Do not mark SEC-01 complete until the client confirms rotation.
 
+### Re-check note (digest refresh)
+
+Covered files changed after the first report: Dockerfile (3960625, no recursive chown of /app), booking-api/server.js (f72b2ac static allowlist; phase 5 GET /api/config; phase 1 review fixes 30e8bca, 267d520). Re-checked, nothing regressed; status and score unchanged (human_needed, 2/4).
+
+- SC2 holds: `NODE_ENV=production node booking-api/server.js` with an empty env (PORT=38123) names SITE_ORIGIN, API_BASE_URL, SMTP_URL, MAIL_FROM, CONTACT_TO, GOOGLE_SERVICE_ACCOUNT_JSON and exits 1.
+- SC3 holds: `DEV_FAKE_CALENDAR=1` in production prints "DEV_FAKE_CALENDAR must not be set in production" and exits 1.
+- SC4 static evidence holds: `USER node` before CMD; explicit COPY allowlist; `.dockerignore` excludes .git/.planning/.claude/.gsd/*.md/.env*/keys/tests; `dotfiles: 'deny'` retained; new `staticAllowlist` middleware (server.js:30-36, 205) 404s anything except root *.html, css/js/images, favicon.svg, robots.txt, sitemap.xml, covered by container.test.js.
+- New Dockerfile ownership: `npm ci` runs as root so node_modules stays root-owned and world-readable (no recursive chown; asserted by container.test.js); `/data` is `chown node:node` before VOLUME; app runs as node. The server only writes to /data.
+- `cd booking-api && npm test`: 221 pass, 0 fail.
+- SC1 (rotation) and the image build/run check remain human_needed; nothing was built (no Docker).
+
 ---
 
-_Verified: 2026-10-20_
+_Verified: 2026-10-20 (re-checked 2026-10-20)_
 _Verifier: Claude (gsd-verifier)_
