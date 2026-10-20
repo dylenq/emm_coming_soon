@@ -15,6 +15,8 @@ import { checkEnv } from './config.js';
 import { enqueuePostPayment, createHandlers, runSweep, startSweep } from './jobs.js';
 
 const HOLD_MS = 10 * 60e3;
+// Text-field caps for POST /api/bookings; name, phone and notes end up in calendar events and alert emails.
+const BOOKING_LIMITS = { name: 200, email: 200, phone: 50, notes: 2000 };
 const UNAVAILABLE = 'Online booking is not available for this practitioner';
 
 export function loadCatalog() {
@@ -33,7 +35,7 @@ function staticAllowlist(req, res, next) {
 // All server state is created here, so importing this file has no side effects (TEST-01, D-10). Google and SMTP
 // are injected so tests can stub them; onWorkQueued runs after a notify queues post-payment work.
 // Returns the express app and a sweep(now) function that runs whatever queued work is due.
-export function createApp({ db, catalog = loadCatalog(), env = process.env, calendar = realCalendar, mailer = realMailer, onWorkQueued = () => {} }) {
+export function createApp({ db, catalog = loadCatalog(), env = process.env, calendar = realCalendar, mailer = realMailer, onWorkQueued = () => {}, bookingRate = { max: 10, windowMs: 10 * 60e3 } }) {
   const sandbox = env.PAYHERE_SANDBOX !== 'false';
   const payhereReady = Boolean(env.PAYHERE_MERCHANT_ID && env.PAYHERE_MERCHANT_SECRET);
   if (!payhereReady) console.warn('PAYHERE_MERCHANT_ID or PAYHERE_MERCHANT_SECRET is not set: online payment is off, POST /api/bookings answers 503');
@@ -85,14 +87,25 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
     } catch (e) { console.error(e); res.status(502).json({ error: 'Calendar unavailable' }); }
   });
 
+  // Each accepted attempt can place a 10-minute hold on a slot, so cap them per client IP (in memory, like the contact form).
+  const bookingLimit = rateLimiter(bookingRate);
   app.post('/api/bookings', async (req, res) => {
     try {
       // Fail before any insert so a missing config never leaves a 10-minute hold on the slot.
       if (!payhereReady) return res.status(503).json({ error: 'Online payment is not available right now' });
-      const { pro: proId, type: typeId, start, name, email, phone, notes } = req.body ?? {};
+      const { pro: proId, type: typeId, start, notes: rawNotes, ...fields } = req.body ?? {};
+      // Strings only: an object or array would otherwise reach the database and answer 500.
+      for (const v of [proId, typeId, start, fields.name, fields.email, fields.phone, rawNotes]) {
+        if (v != null && typeof v !== 'string') return res.status(400).json({ error: 'Invalid request' });
+      }
+      const name = fields.name?.trim(), email = fields.email?.trim(), phone = fields.phone?.trim(), notes = rawNotes ?? '';
       if (!name || !EMAIL_RE.test(email ?? '') || !phone || !start) return res.status(400).json({ error: 'Missing details' });
+      if (name.length > BOOKING_LIMITS.name || email.length > BOOKING_LIMITS.email || phone.length > BOOKING_LIMITS.phone || notes.length > BOOKING_LIMITS.notes) {
+        return res.status(400).json({ error: 'Some details are too long' });
+      }
       const startDate = new Date(start);
       if (isNaN(startDate)) return res.status(400).json({ error: 'Invalid time' });
+      if (!bookingLimit(req.ip)) return res.status(429).json({ error: 'Too many booking attempts. Please try again in a few minutes.' });
       const startIso = startDate.toISOString();
       const date = startDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
       const r = await openSlots(proId, typeId, date);
@@ -109,7 +122,7 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
             .get(proId, endIso, startIso, Date.now());
           if (clash) { db.exec('ROLLBACK'); return false; }
           db.prepare(`INSERT INTO bookings (id,pro,type,start,end,name,email,phone,notes,amount,status,hold_expires,created) VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,?)`)
-            .run(id, proId, typeId, startIso, endIso, name, email, phone, notes ?? '', r.type.priceLKR, Date.now() + HOLD_MS, Date.now());
+            .run(id, proId, typeId, startIso, endIso, name, email, phone, notes, r.type.priceLKR, Date.now() + HOLD_MS, Date.now());
           db.exec('COMMIT');
           return true;
         } catch (e) { db.exec('ROLLBACK'); throw e; }

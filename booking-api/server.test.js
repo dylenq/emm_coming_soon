@@ -28,10 +28,10 @@ function signed(overrides = {}) {
 
 // A fresh app per test: in-memory database, stubbed calendar and mail, listening on an ephemeral port.
 // Pass { catalog } to serve a different catalog than CATALOG.
-async function start(t, { catalog = CATALOG, env = ENV } = {}) {
+async function start(t, { catalog = CATALOG, env = ENV, bookingRate } = {}) {
   const db = openDb(':memory:');
   const stubs = makeStubs();
-  const { app, sweep } = createApp({ db, catalog, env, calendar: stubs.calendar, mailer: stubs.mailer });
+  const { app, sweep } = createApp({ db, catalog, env, calendar: stubs.calendar, mailer: stubs.mailer, ...(bookingRate && { bookingRate }) });
   const server = app.listen(0);
   await once(server, 'listening');
   t.after(() => server.close());
@@ -728,6 +728,40 @@ test('POST /api/bookings rejects missing details, a bad email and an invalid tim
   assert.equal(invalid.status, 400);
   assert.deepEqual(await invalid.json(), { error: 'Invalid time' });
   assert.equal(bookingCount(db), 0);
+});
+
+test('POST /api/bookings rejects non-string and oversized fields with 400, never 500, and creates nothing', async (t) => {
+  const { db, post } = await start(t);
+  const spy = t.mock.method(console, 'error');
+  const bad = [
+    { name: { a: 1 } }, { name: ['x'] }, { phone: 771234567 }, { email: ['ana@x.lk'] }, { notes: { x: 1 } }, { start: { x: 1 } },
+    { name: 'x'.repeat(201) }, { email: 'a'.repeat(200) + '@x.lk' }, { phone: '7'.repeat(51) }, { notes: 'n'.repeat(2001) },
+  ];
+  for (const over of bad) {
+    const res = await book(post, over);
+    assert.equal(res.status, 400, JSON.stringify(over).slice(0, 40));
+    assert.ok(typeof (await res.json()).error === 'string');
+  }
+  assert.equal(bookingCount(db), 0);
+  assert.equal(spy.mock.calls.length, 0, 'a bad request reached console.error');
+});
+
+test('POST /api/bookings is throttled per client with 429 and a JSON error', async (t) => {
+  const { db, post } = await start(t, { bookingRate: { max: 2, windowMs: 60e3 } });
+  const times = ['09:00', '11:00', '13:00'];
+  const statuses = [];
+  for (const hhmm of times) statuses.push((await book(post, { start: iso(monday(), hhmm) })).status);
+  assert.deepEqual(statuses, [200, 200, 429]);
+  const res = await book(post, { start: iso(monday(), '15:00') });
+  assert.equal(res.status, 429);
+  assert.equal(typeof (await res.json()).error, 'string');
+  assert.equal(bookingCount(db), 2);
+});
+
+test('invalid bookings do not use up the booking throttle', async (t) => {
+  const { post } = await start(t, { bookingRate: { max: 1, windowMs: 60e3 } });
+  for (let i = 0; i < 3; i += 1) assert.equal((await book(post, { email: 'nope' })).status, 400);
+  assert.equal((await book(post)).status, 200);
 });
 
 test('POST /api/bookings rejects unknown practitioners, session types and inherited property names with 400', async (t) => {
