@@ -40,8 +40,8 @@
 
 ### Content & Cleanup
 
-- [ ] **SITE-01**: Placeholder blocks on about, gallery and other pages are replaced with drafted copy for owner review, or removed
-- [ ] **SITE-02**: Dead legacy booking-wizard code is removed from `js/script.js` and the min files are regenerated
+- [x] **SITE-01**: Placeholder blocks on about, gallery and other pages are replaced with drafted copy for owner review, or removed
+- [x] **SITE-02**: Dead legacy booking-wizard code is removed from `js/script.js` and the min files are regenerated
 
 ### SEO
 
@@ -97,8 +97,8 @@
 | TEST-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Complete |
 | TEST-03 | Phase 2 | Complete |
-| SITE-01 | Phase 4 | Pending |
-| SITE-02 | Phase 4 | Pending |
+| SITE-01 | Phase 4 | Complete |
+| SITE-02 | Phase 4 | Complete |
 | SEO-01 | Phase 4 | Complete |
 | SEO-02 | Phase 4 | Complete |
 | SEO-03 | Phase 4 | Complete |

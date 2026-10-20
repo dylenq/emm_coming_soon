@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 4
 current_phase_name: Content, Cleanup & SEO
-status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-10-20T08:09:58.415Z"
+status: verifying
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-10-20T08:12:19.008Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 4 execution started
-state_head: ef49d0e678975c43aeaad26a30ebba6e6f6dad43
+state_head: 53b8a737a4d5c0497d182c0e3e6f68b91a3fd543
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 12
-  completed_plans: 11
+  completed_plans: 12
   percent: 20
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 
 Phase: 4 (Content, Cleanup & SEO) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-20 — Phase 4 execution started
 
 Progress: [██░░░░░░░░] 20%
@@ -102,6 +102,7 @@ Recent decisions affecting current work:
 - [Phase 03]: checkEnv runs only from the entry block; production exits 1, dev warns; PayHere stays degrade-only
 - [Phase 03]: Dockerfile uses explicit COPY allowlist; sitemap.xml COPY deferred to Phase 4
 - [Phase 04]: SITE_URL env wins over site.config.json; invalid origin exits 2 before any write
+- [Phase 04]: Keep handleModalClick + window click binding (booking.js backdrop close depends on it)
 
 ### Pending Todos
 
@@ -134,6 +135,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T08:09:58.395Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-10-20T08:12:18.988Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None

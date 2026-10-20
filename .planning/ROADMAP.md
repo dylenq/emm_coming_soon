@@ -99,7 +99,7 @@ Plans:
 
 **Plans**: TBD
 - [x] 04-01-PLAN.md
-- [ ] 04-02-PLAN.md
+- [x] 04-02-PLAN.md
 
 **UI hint**: yes
 
@@ -123,5 +123,5 @@ Plans:
 | 1. Reliable Payments | 3/3 | Complete    | 2026-10-18 |
 | 2. Practitioners & Booking Choice | 5/5 | In Progress | - |
 | 3. Secrets & Container Hardening | 2/2 | In Progress | - |
-| 4. Content, Cleanup & SEO | 1/2 | In Progress | - |
+| 4. Content, Cleanup & SEO | 2/2 | In Progress | - |
 | 5. Launch | 0/TBD | Not started | - |
