@@ -39,6 +39,11 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
   const releaseExpired = () =>
     db.prepare(`UPDATE bookings SET status='expired' WHERE status='pending' AND hold_expires < ?`).run(Date.now());
 
+  // Non-secret payment mode so the smoke test can refuse --book before it posts anything.
+  app.get('/api/config', (_req, res) => {
+    res.json({ payments: !payhereReady ? 'off' : sandbox ? 'sandbox' : 'live' });
+  });
+
   app.get('/api/catalog', (_req, res) => {
     res.json(Object.entries(catalog).map(([id, p]) => publicEntry(id, p)));
   });

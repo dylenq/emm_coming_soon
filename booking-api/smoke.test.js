@@ -157,22 +157,41 @@ test('--book logs no checkout field values', async (t) => {
   assert.ok(!text.includes(fields.order_id));
 });
 
-test('--book refuses a non-sandbox checkout and makes no further requests', async (t) => {
-  const { base } = await start(t, { files: SITE, env: { ...PAY_ENV, PAYHERE_SANDBOX: 'false' } });
-  const { calls, fetchImpl } = recorder();
+test('--book refuses up front when payments are live or off and never POSTs', async (t) => {
+  const cases = [
+    [{ ...PAY_ENV, PAYHERE_SANDBOX: 'false' }, 'live'],
+    [{ SITE_ORIGIN: PAY_ENV.SITE_ORIGIN, API_BASE_URL: PAY_ENV.API_BASE_URL }, 'off'],
+  ];
+  for (const [env, mode] of cases) {
+    const { base } = await start(t, { files: SITE, env });
+    const { calls, fetchImpl } = recorder();
+    const lines = [];
+    const { failures } = await runSmoke({ baseUrl: base, book: true, sendContact: true, log: (l) => lines.push(l), fetchImpl });
+    assert.equal(failures, 1, mode);
+    assert.ok(lines.some((l) => l.startsWith('FAIL booking checkout') && l.includes(mode)), lines.join('\n'));
+    assert.equal(calls.filter((c) => c.method === 'POST').length, 0, mode);
+  }
+});
+
+test('--book also refuses a non-sandbox checkout URL even if the mode said sandbox', async (t) => {
+  const { base } = await start(t, { files: SITE, env: PAY_ENV });
+  const { calls, fetchImpl } = recorder((url, init, real) => (url.endsWith('/api/bookings')
+    ? fake(200, JSON.stringify({ id: 'x', action: 'https://www.payhere.lk/pay/checkout', fields: {} }))()
+    : real()));
   const lines = [];
   const { failures } = await runSmoke({ baseUrl: base, book: true, sendContact: true, log: (l) => lines.push(l), fetchImpl });
   assert.equal(failures, 1);
   assert.ok(lines.some((l) => l.includes('non-sandbox checkout')));
-  assert.equal(calls.at(-1).method, 'POST');
-  assert.ok(calls.at(-1).url.endsWith('/api/bookings'));
   assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
+  assert.ok(calls.every((c) => !c.url.includes('payhere.lk')));
 });
 
-test('--book fails when PayHere credentials are missing (503)', async (t) => {
+test('--book fails when the booking POST answers 503', async (t) => {
   const { base } = await start(t, { files: SITE });
+  const { fetchImpl } = recorder((url, _i, real) => (url.endsWith('/api/config') ? fake(200, '{"payments":"sandbox"}')()
+    : url.endsWith('/api/bookings') ? fake(503, '{}')() : real()));
   const lines = [];
-  const { failures } = await runSmoke({ baseUrl: base, book: true, log: (l) => lines.push(l) });
+  const { failures } = await runSmoke({ baseUrl: base, book: true, log: (l) => lines.push(l), fetchImpl });
   assert.equal(failures, 1);
   assert.ok(lines.some((l) => l.startsWith('FAIL booking checkout') && l.includes('503')));
 });

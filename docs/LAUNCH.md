@@ -78,7 +78,7 @@ Repeat for every online-bookable practitioner.
 
 - [ ] Read-only run (GET requests only): `node booking-api/smoke.js https://<domain>`. Add `--site-url https://<domain>` if the sitemap is not yet the source of truth. Exit codes: 0 all passed, 1 a check failed, 2 bad usage.
   Check: every line is PASS (doc.lk shows SKIP until a practitioner has a link) and the exit code is 0.
-- [ ] Optional `--book`: books the first open slot and checks the PayHere sandbox checkout form. Sandbox only: it refuses any other checkout URL, and it leaves a pending booking that holds the slot for 10 minutes.
+- [ ] Optional `--book`: books the first open slot and checks the PayHere sandbox checkout form. Sandbox only: it reads `GET /api/config` first and refuses, with no booking created, unless the payments mode is `sandbox` (it also refuses any non-sandbox checkout URL). Against a sandbox server it leaves a pending booking that holds the slot for 10 minutes.
 - [ ] Optional `--send-contact`: posts a message marked "[SMOKE TEST - please ignore]". Delivery is a manual inbox check at `CONTACT_TO`.
 - [ ] Manual: complete a sandbox payment in a browser through to the Meet link and the confirmation email.
 - [ ] Manual: choosing the in-person option redirects to the practitioner's doc.lk page.

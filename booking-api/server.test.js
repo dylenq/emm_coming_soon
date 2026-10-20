@@ -473,6 +473,24 @@ test('late payment on an expired or a previously failed booking -> conflict -> o
   }
 });
 
+// ---- GET /api/config: the non-secret payment mode ----
+
+test('GET /api/config reports sandbox, live or off and nothing else', async (t) => {
+  const cases = [
+    [ENV, 'sandbox'],
+    [{ ...ENV, PAYHERE_SANDBOX: 'false' }, 'live'],
+    [{ SITE_ORIGIN: ENV.SITE_ORIGIN, API_BASE_URL: ENV.API_BASE_URL }, 'off'],
+  ];
+  for (const [env, want] of cases) {
+    const { get } = await start(t, { env });
+    const res = await get('/api/config');
+    assert.equal(res.status, 200);
+    const text = await res.text();
+    assert.deepEqual(JSON.parse(text), { payments: want });
+    assert.ok(!text.includes('M1') && !text.includes('sec'), 'leaked a credential');
+  }
+});
+
 // ---- GET /api/catalog: the public shape (plan 02-01, DATA-02, BOOK-04, BOOK-05) ----
 
 test('GET /api/catalog lists every practitioner with the public keys only and the right flags', async (t) => {

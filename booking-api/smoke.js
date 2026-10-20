@@ -110,6 +110,9 @@ export async function runSmoke({ baseUrl, book = false, sendContact = false, sit
   if (book) {
     log('WARN --book leaves a pending booking that holds the slot for 10 minutes');
     await check('booking checkout (sandbox)', async () => {
+      // Refuse before any POST: a live (or unknown) deployment must not get a booking row.
+      const mode = await get('/api/config').then((r) => (r.status === 200 ? r.json() : {})).catch(() => ({}));
+      if (mode.payments !== 'sandbox') { stopped = true; throw new Error(`payments mode is ${mode.payments ?? 'unknown'}, refusing to book`); }
       if (!found) throw new Error('no open slot to book');
       const res = await postJson('/api/bookings', {
         pro: found.pro, type: found.type, start: found.start,
@@ -117,7 +120,7 @@ export async function runSmoke({ baseUrl, book = false, sendContact = false, sit
       });
       if (res.status !== 200) throw new Error(`POST /api/bookings answered ${res.status}`);
       const body = await res.json().catch(() => ({}));
-      // Never submit the form: a live action here means the deployment is not in sandbox mode.
+      // Second line of defence; never submit the form: a live action here means the deployment is not in sandbox mode.
       if (body.action !== SANDBOX_ACTION) { stopped = true; throw new Error('non-sandbox checkout refused'); }
       const missing = CHECKOUT_FIELDS.filter((k) => !body.fields?.[k]);
       if (missing.length) throw new Error(`checkout fields missing: ${missing.join(', ')}`);
