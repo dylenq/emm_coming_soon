@@ -34,7 +34,8 @@ export function parseArgs(argv) {
 
 const SANDBOX_ACTION = 'https://sandbox.payhere.lk/pay/checkout';
 const CHECKOUT_FIELDS = ['merchant_id', 'order_id', 'amount', 'currency', 'hash', 'notify_url', 'return_url'];
-const BLOCKED_PATHS = ['/.git/config', '/.planning/ROADMAP.md'];
+// Must answer exactly 403 or 404. /server.js, /.env and /bookings.db exist in the production image (/app, outside /app/public) but must never be served; they 404 in the dev preview too.
+const BLOCKED_PATHS = ['/.git/config', '/.planning/ROADMAP.md', '/server.js', '/.env', '/bookings.db'];
 const TEST_EMAIL = 'smoke-test@example.invalid';
 const SLOT_DAYS = 14;
 
@@ -85,7 +86,7 @@ export async function runSmoke({ baseUrl, book = false, sendContact = false, sit
   for (const path of BLOCKED_PATHS) {
     await check(`blocked ${path}`, async () => {
       const res = await get(path);
-      if (res.status === 200) throw new Error(`${path} is publicly readable (200)`);
+      if (res.status !== 403 && res.status !== 404) throw new Error(`${path} answered ${res.status}, expected 403 or 404`);
     });
   }
   await check('catalog', async () => {

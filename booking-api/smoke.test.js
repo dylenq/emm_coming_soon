@@ -96,19 +96,19 @@ test('a look-alike canonical host or port does not pass the origin check', async
   }
 });
 
-test('a missing sitemap fails; blocked paths fail on 200 and pass on 403 or 404', async (t) => {
+test('a missing sitemap fails; blocked paths pass only on 403 or 404', async (t) => {
   const { base } = await start(t, { files: { 'index.html': PAGE, 'professionals.html': PAGE } });
   const lines = [];
   await runSmoke({ baseUrl: base, log: (l) => lines.push(l) });
   assert.ok(lines.some((l) => l.startsWith('FAIL sitemap')));
   assert.ok(lines.some((l) => l.startsWith('PASS blocked /.git/config')));
 
-  for (const [status, expected] of [[200, 'FAIL'], [403, 'PASS'], [404, 'PASS']]) {
+  const blocked = ['/.git/config', '/.planning/ROADMAP.md', '/server.js', '/.env', '/bookings.db'];
+  for (const [status, expected] of [[200, 'FAIL'], [301, 'FAIL'], [302, 'FAIL'], [500, 'FAIL'], [502, 'FAIL'], [403, 'PASS'], [404, 'PASS']]) {
     const out = [];
-    const { fetchImpl } = recorder((url, _init, real) => (url.endsWith('/.git/config') || url.endsWith('/.planning/ROADMAP.md') ? fake(status)() : real()));
+    const { fetchImpl } = recorder((url, _init, real) => (blocked.some((p) => url.endsWith(p)) ? fake(status)() : real()));
     await runSmoke({ baseUrl: base, log: (l) => out.push(l), fetchImpl });
-    assert.ok(out.some((l) => l.startsWith(`${expected} blocked /.git/config`)), `status ${status}`);
-    assert.ok(out.some((l) => l.startsWith(`${expected} blocked /.planning/ROADMAP.md`)), `status ${status}`);
+    for (const p of blocked) assert.ok(out.some((l) => l.startsWith(`${expected} blocked ${p}`)), `status ${status} ${p}`);
   }
 });
 
