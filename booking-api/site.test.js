@@ -70,11 +70,15 @@ test('sync.py honours SITE_URL, is idempotent and rejects invalid origins', (t) 
   assert.equal(run('https://override.test/').status, 0);
   assert.deepEqual(snap(), after1);
 
-  for (const bad of ['javascript:alert(1)', 'https://a.test/path']) {
+  for (const bad of ['javascript:alert(1)', 'https://a.test/path', 'https://.', 'https://a..test', 'https://.a.test', 'https://a.test.', 'https://-a.test', 'https://', 'http://', 'http://override.test', 'https://a.test:', 'https://a b.test']) {
     const r = run(bad);
     assert.notEqual(r.status, 0, bad);
     assert.deepEqual(snap(), after1, `${bad} must not change files`);
+    assert.match(String(r.stderr), /https origin/, bad);
   }
+  // http is accepted for localhost only; ports are fine.
+  assert.equal(run('http://localhost:8091').status, 0);
+  assert.equal(run('https://sub.example-site.lk:8443').status, 0);
 });
 
 function syncSandbox(t) {

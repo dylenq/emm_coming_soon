@@ -74,7 +74,9 @@ FOOTER_PATTERN = re.compile(
 # Pages that stay out of the sitemap and carry meta robots noindex.
 NOINDEX_PAGES = {"booking-confirmed.html", "booking-cancelled.html", "journal-instructions.html"}
 
-ORIGIN_RE = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]+)?")
+# https with a real dotted hostname (every label non-empty, no leading/trailing hyphen); plain http only for localhost.
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+ORIGIN_RE = re.compile(rf"(?:https://{_LABEL}(?:\.{_LABEL})*|http://(?:localhost|127\.0\.0\.1))(?::[0-9]{{1,5}})?")
 DESC_PATTERN = re.compile(r"^([ \t]*)<meta name=\"description\"[^\n]*/>[ \t]*\n", re.M)
 # Only the tags sync.py itself manages, matched whatever the attribute order.
 # A robots meta is stripped only when it is exactly content="noindex" (and only
@@ -98,7 +100,7 @@ def load_site_url():
             sys.exit(2)
     url = raw.rstrip("/")
     if not ORIGIN_RE.fullmatch(url):
-        print(f"  invalid site URL {raw!r}: need an http(s) origin with no path, query or spaces", file=sys.stderr)
+        print(f"  invalid site URL {raw!r}: need an https origin (http only for localhost) with a valid host and no path, query or spaces", file=sys.stderr)
         sys.exit(2)
     return url
 
@@ -145,17 +147,19 @@ def write_sitemap(site_url, files):
     rows = "".join(f"  <url><loc>{html.escape(page_url(site_url, n))}</loc></url>\n" for n in public)
     (SITE / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + "</urlset>\n")
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + "</urlset>\n", encoding="utf-8")
 
 
 def ensure_robots(site_url):
     path = SITE / "robots.txt"
     line = f"Sitemap: {site_url}/sitemap.xml"
     lines = [l for l in path.read_text(encoding="utf-8").splitlines() if not l.startswith("Sitemap:")]
-    path.write_text("\n".join(lines + [line]) + "\n")
+    path.write_text("\n".join(lines + [line]) + "\n", encoding="utf-8")
 
 
 def main():
+    # The progress markers are non-ASCII; never crash on a console with a legacy code page.
+    sys.stdout.reconfigure(errors="replace")
     site_url = load_site_url()
     files = sorted(p for p in SITE.glob("*.html") if not p.name.startswith("_"))
     # All-or-nothing: render every page first, write only if none is skipped.
