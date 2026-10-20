@@ -4,7 +4,7 @@ verified: 2026-10-20T00:00:00Z
 status: passed
 score: 4/4 must-haves verified
 covered_files: [.planning/phases/01-reliable-payments/01-01-PLAN.md, .planning/phases/01-reliable-payments/01-01-SUMMARY.md, .planning/phases/01-reliable-payments/01-02-PLAN.md, .planning/phases/01-reliable-payments/01-02-SUMMARY.md, .planning/phases/01-reliable-payments/01-03-PLAN.md, .planning/phases/01-reliable-payments/01-03-SUMMARY.md, booking-api/calendar.js, booking-api/db.js, booking-api/jobs.js, booking-api/mailer.js, booking-api/server.js, booking-api/testkit.js, js/booking-status.js]
-covered_digest: "v2:sha256:737b0230a2e85ff9da9598fb73aea45741eda3639d5302363e6b4f530ebad84e"
+covered_digest: "v2:sha256:7aa837908f023326c6feb7380ed18876d2e23a51872e5994d761dc37a431ca19"
 behavior_unverified: 0
 overrides_applied: 0
 ---
@@ -13,14 +13,14 @@ overrides_applied: 0
 
 **Phase Goal:** A client who pays for an online session reliably ends up with a calendar event and confirmation email, and the owner is told when that cannot happen
 **Status:** passed
-**Re-verification:** Yes. The earlier report was stale because later phases (2, 3, 5) edited `booking-api/server.js`. Every truth was re-checked against the current code.
+**Re-verification:** Yes, twice. First after later phases (2, 3, 5) edited `booking-api/server.js`, then after the review fixes 218b73d..267d520. Every truth was re-checked against the current code.
 
 ## Observable Truths
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | Tests import server.js without listening; cover notify valid / bad signature / wrong amount / expired-hold conflict | VERIFIED | `server.js` listens only inside `if (isEntry)`; `createApp` is exported. `npm test` (re-run 2026-10-20): 210 pass, 0 fail, including the named notify tests (server.test.js 216 bad signature, 224 other merchant/unknown order, 235 wrong amount, 258/357/389 conflict, 294 duplicate) (wrong amount, hold lapsed -> conflict, duplicate idempotent, adjacent slot, etc.) |
-| 2 | Calendar/email failure after payment is retried to success or limit | VERIFIED | `jobs.js`: persisted jobs table, `retryDelay` backoff, `MAX_ATTEMPTS=6`, lease, `runSweep`, `startSweep` resumes on boot. Notify route enqueues in the same transaction as the status claim, then calls `onWorkQueued` to kick the sweep. Calendar outage test passes (server.test.js:431). Re-check: `jobs.js` untouched since phase 1 commits. |
+| 1 | Tests import server.js without listening; cover notify valid / bad signature / wrong amount / expired-hold conflict | VERIFIED | `server.js` listens only inside `if (isEntry)`; `createApp` is exported. `npm test` (re-run 2026-10-20): 221 pass, 0 fail, including the named notify tests (server.test.js 216 bad signature, 224 other merchant/unknown order, 235 wrong amount, 258/357/389 conflict, 294 duplicate) (wrong amount, hold lapsed -> conflict, duplicate idempotent, adjacent slot, etc.) |
+| 2 | Calendar/email failure after payment is retried to success or limit | VERIFIED | `jobs.js`: persisted jobs table, `retryDelay` backoff, `MAX_ATTEMPTS=6`, lease, `runSweep`, `startSweep` resumes on boot. Notify route enqueues in the same transaction as the status claim, then calls `onWorkQueued` to kick the sweep. Calendar outage test passes (server.test.js:431). Re-check after review fixes: `jobs.js` changed only by `settle()` (see below); backoff, `MAX_ATTEMPTS=6` and lease are intact. |
 | 3 | Admin email when paid booking lacks event/email after retries | VERIFIED | `alertIfIncomplete` enqueues a single `admin_alert_incomplete` (UNIQUE booking+kind) when either step is `gave_up` or the event has no Meet link. The handler calls `mailer.sendAdminAlert`. Test "calendar outage ... one admin alert after retries" passes. |
 | 4 | Admin email when a booking lands in conflict | VERIFIED | Notify enqueues `conflict_email` and `admin_alert_conflict` on conflict. Tests for late payment and expired/failed -> conflict confirm one client email and one alert. |
 
@@ -37,6 +37,23 @@ overrides_applied: 0
 | Phase 3: dotfiles deny and static allowlist | Yes | Both are mounted after all `/api` routes (`server.js:~178`), so they cannot shadow the notify route. |
 | Phase 5: `GET /api/config` | Yes | It reports only `payments` state (`server.js:53`). No impact on the payment path. |
 
+## Re-verification after review fixes (218b73d..267d520)
+
+Re-checked against the current code; `npm test` 221/221 pass.
+
+| Check | Holds? | Evidence |
+|-------|--------|----------|
+| WR-01: sweep continues after a `finish()` failure, no re-send | Yes | `jobs.js` `settle()` wraps `finish()`, logs `SWEEP FINISH FAILED`, falls back to a bare status UPDATE so a settled job is never re-leased. jobs.test.js:405-428 (finish and alertIfIncomplete throwing): the other job still runs, both end `done`, a later sweep sends nothing again. |
+| WR-02: cancelled event behind a 409 -> retry, then alert | Yes | `calendar.js` `existing()` throws on `status === 'cancelled'`, on both the main and fallback 409 paths. The job fails, retries up to 6 times, goes `gave_up`, and `finish` enqueues `admin_alert_incomplete`. calendar.test.js:128,135. |
+| WR-03: Meet re-read loop is bounded | Yes | `MEET_POLLS = 3`, `MEET_POLL_MS = 1500`, loop only while no `hangoutLink` and the request is pending. calendar.test.js:144-159 (late link found, stays pending -> stops, no polling when not pending). |
+| WR-04: Meet-less fallback rethrows permanent errors, so the alert fires | Yes | The fallback runs only for `isConferenceRejection` (400 with `invalidConferenceType` or a conference message). Transient and every other error rethrow, fail the job, and reach the alert. calendar.test.js:97-125. |
+| WR-05: validation and throttle do not break the paid path | Yes | Type and length checks and `bookingLimit` (10 per 10 min per IP) are in `POST /api/bookings` only. `/api/payhere/notify` is untouched. The limiter runs after validation and before any insert. Tests: server.test.js:749 plus the existing booking and notify tests. |
+| WR-06: status page | Yes | `js/booking-status.js` handles 404 and `expired`, and retries on other non-OK responses. A paid status still renders. |
+| IN-01: freeBusy timeout | Yes | `REQUEST_OPTIONS` passed to `freebusy.query`; the constants moved above their first use. |
+| IN-02: `ACTIVE_HOLD` in slot, insert and notify queries | Yes | `server.js:22` defines `(status='paid' OR (status='pending' AND hold_expires >= ?))`. Slot query (:79) binds `proId, now, to, from`, insert clash (:124) binds `proId, now, endIso, startIso`, notify clash (:171) binds `pro, id, end, start, now`. Placeholder order matches in all three, and overlap logic is unchanged. Semantic change: the slot listing now ignores expired pending holds directly, not only via `releaseExpired()`. |
+
+Residual (warning, not a goal failure): if `finish()` fails and the bare-UPDATE fallback is used for a step that gave up, `alertIfIncomplete` is skipped for that settle, so the admin alert for that booking is not queued. It needs a DB error twice in a row and is logged as `SWEEP FINISH FAILED` / `FALLBACK FAILED`. WR-01 through WR-06 are now fixed.
+
 ## Requirements Coverage
 
 | Req | Plan | Status |
@@ -51,9 +68,9 @@ All IDs are marked Complete in REQUIREMENTS.md. No orphaned requirements.
 
 ## Behavioral Spot-Checks
 
-`cd booking-api && npm test`: 210 tests, 210 pass, 0 fail (originally 73; the growth comes from phases 2-5). The suite is run through the notify route with a fake calendar and mailer, and time is injected into the sweep.
+`cd booking-api && npm test`: 221 tests, 221 pass, 0 fail (originally 73; the growth comes from phases 2-5). The suite is run through the notify route with a fake calendar and mailer, and time is injected into the sweep.
 
-## Review Warnings Weighed (01-REVIEW.md, 6 warnings, all still open)
+## Review Warnings Weighed (01-REVIEW.md, 6 warnings; all fixed in 218b73d..267d520, assessment below is the pre-fix view)
 
 | ID | Bears on goal? | Assessment |
 |----|----------------|------------|
@@ -65,11 +82,11 @@ All IDs are marked Complete in REQUIREMENTS.md. No orphaned requirements.
 
 ## Anti-Patterns
 
-No TBD/FIXME/XXX markers found in the covered files (re-grepped). No stubs.
+No TBD/FIXME/XXX markers found in the covered files (re-grepped after the fixes). No stubs.
 
 ## Gaps
 
-None blocking. Nothing from the earlier must-haves has regressed. Advisory (unchanged): address WR-01 and WR-02 before launch, because both can quietly violate "reliably" in rare edge cases. WR-01 means an extra email, and WR-02 means a booking with no live event and no alert.
+None blocking. Nothing from the earlier must-haves has regressed. WR-01 and WR-02 are now fixed (see the re-verification note above).
 
 ## Human Verification
 
