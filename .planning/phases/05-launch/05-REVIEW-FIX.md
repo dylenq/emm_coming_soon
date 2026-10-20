@@ -2,14 +2,40 @@
 phase: 05-launch
 fixed_at: 2026-10-20T00:00:00Z
 review_path: .planning/phases/05-launch/05-REVIEW.md
-iteration: 1
+iteration: 2
 findings_in_scope: 4
 fixed: 4
 skipped: 0
 status: all_fixed
 ---
 
-# Phase 5: Code Review Fix Report
+# Phase 5: Code Review Fix Report (iteration 2, Info findings)
+
+**Summary (Info scope):** in scope 4, fixed 4, skipped 0. Verification ran in the main checkout. `cd booking-api && npm test` 210/210 pass; `python3 _partials/sync.py` run twice with no diff.
+
+## Fixed Issues
+
+### IN-01, IN-02, IN-03: LAUNCH.md corrections
+**Files modified:** `docs/LAUNCH.md`, `booking-api/launch-doc.test.js`
+**Commit:** d9d3de9 (one commit; all three edit the same file)
+**Applied fix:**
+- IN-01: the PAYHERE_SANDBOX row says only the exact lowercase `false` turns sandbox off; unset, `False`, `FALSE`, `0`, `no` and a trailing space all stay in sandbox.
+- IN-02: section 9 now says: exit code 0 and no `FAIL` line; each check prints `PASS`, `SKIP` or `FAIL`; the run ends with `N passed, M failed`; `SKIP` is not a failure and is counted in `N passed`; `WARN` and `NOTE` are informational. smoke.js itself is unchanged.
+- IN-03: section 8 gains a backup step (stop the app, copy `bookings.db*` into a timestamped `/data/backups/` folder, copy it off the volume) before the deploy command. Section 11 uses release tags and `git switch -c rollback-<date> <tag>` (or the previous image tag) instead of a detached checkout, then says how to return to the branch. It notes that a migrated schema may not suit older code and gives the restore-from-backup path.
+- `launch-doc.test.js` gained three tests for these.
+
+### IN-04: Test quality gaps
+**Files modified:** `booking-api/smoke.test.js`
+**Commit:** b140764
+**Applied fix:** Already covered by the iteration-1 fixes: `parseArgs` bad `--site-url` (8032736), 5xx on blocked paths and the extra probes (27e8cb5), the look-alike canonical host (84e8775), and a payhere.lk check on the checkout-URL refusal test. Added the rest: `assert.ok(calls.every((c) => !c.url.includes('payhere.lk')))` on the passing `--book` run and on the live and off refusals, plus a check that no request left the target server; `parseArgs` cases (no URL, second URL, unknown flag, non-http base, trailing-slash normalisation); and a CLI test that `SKIP doc.lk links` is not a `FAIL` and the last line is `N passed, 0 failed`. The doc secret-shape check was not widened.
+
+## Skipped Issues
+
+None.
+
+## Previously fixed (iteration 1, warnings)
+
+Condensed from the iteration-1 report; commits are unchanged.
 
 **Fixed at:** 2026-10-20
 **Source review:** .planning/phases/05-launch/05-REVIEW.md
@@ -22,7 +48,7 @@ status: all_fixed
 
 Verification ran in the main checkout (no worktree). `cd booking-api && npm test` passed 205/205. `node booking-api/smoke.js http://localhost:3000` against the dev preview exited 0 (12 passed, 0 failed).
 
-## Fixed Issues
+### Fixed issues (iteration 1)
 
 ### WR-01: `--book` created a pending booking before refusing a live deployment
 
@@ -52,4 +78,4 @@ Verification ran in the main checkout (no worktree). `cd booking-api && npm test
 
 _Fixed: 2026-10-20_
 _Fixer: Claude (gsd-code-fixer)_
-_Iteration: 1_
+_Iteration: 2_
