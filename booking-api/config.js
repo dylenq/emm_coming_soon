@@ -1,5 +1,5 @@
 // Startup config check: reports what is missing or unsafe, by variable name only, never by value.
-import { accessSync, constants } from 'node:fs';
+import { accessSync, statSync, constants } from 'node:fs';
 
 export const REQUIRED_ENV = ['SITE_ORIGIN', 'API_BASE_URL', 'SMTP_URL', 'MAIL_FROM', 'CONTACT_TO'];
 
@@ -15,7 +15,7 @@ function plainOrigin(v) {
 }
 
 // Pure: returns { errors, warnings }. Problems are errors in production and warnings otherwise.
-// The key file is only tested for readability (deps.accessSync), never read.
+// The key file is only tested for being a readable file (deps.statSync, deps.accessSync).
 export function checkEnv(env, deps = {}) {
   const production = env.NODE_ENV === 'production';
   const errors = [];
@@ -40,6 +40,8 @@ export function checkEnv(env, deps = {}) {
     if (!key) problem('GOOGLE_SERVICE_ACCOUNT_JSON is not set');
     else {
       try {
+        // A missing bind-mount source becomes a directory in Docker, so require a regular file.
+        if (!(deps.statSync ?? statSync)(key).isFile()) throw new Error('not a file');
         (deps.accessSync ?? accessSync)(key, constants.R_OK);
       } catch {
         problem('GOOGLE_SERVICE_ACCOUNT_JSON file is not readable');

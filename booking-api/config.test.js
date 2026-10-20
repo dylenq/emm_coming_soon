@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { checkEnv, REQUIRED_ENV } from './config.js';
 
 const OK = () => {};
+const FILE = () => ({ isFile: () => true });
+const DIR = () => ({ isFile: () => false });
 const PROD = {
   NODE_ENV: 'production',
   SITE_ORIGIN: 'https://site.test',
@@ -14,7 +16,7 @@ const PROD = {
   GOOGLE_SERVICE_ACCOUNT_JSON: '/run/secrets/key-canary.json',
   PAYHERE_SANDBOX: 'false',
 };
-const check = (patch = {}, accessSync = OK) => checkEnv({ ...PROD, ...patch }, { accessSync });
+const check = (patch = {}, accessSync = OK) => checkEnv({ ...PROD, ...patch }, { accessSync, statSync: FILE });
 
 test('a valid production env has no errors and no warnings', () => {
   assert.deepEqual(check(), { errors: [], warnings: [] });
@@ -36,14 +38,24 @@ test('production: DEV_FAKE_CALENDAR \'1\', \'true\' and \'0\' are all errors nam
   assert.deepEqual(check({ DEV_FAKE_CALENDAR: '' }).errors, []);
 });
 
+test('production: a key path that is a directory is an error, a regular file is fine', () => {
+  const env = { ...PROD, GOOGLE_SERVICE_ACCOUNT_JSON: '/run/secrets/key-canary.json' };
+  const dir = checkEnv(env, { accessSync: OK, statSync: DIR });
+  assert.equal(dir.errors.filter((e) => e.includes('GOOGLE_SERVICE_ACCOUNT_JSON')).length, 1);
+  assert.ok(!JSON.stringify(dir).includes('key-canary'));
+  assert.deepEqual(checkEnv(env, { accessSync: OK, statSync: FILE }).errors, []);
+  const missing = checkEnv(env, { accessSync: OK, statSync: () => { throw new Error('ENOENT'); } });
+  assert.equal(missing.errors.length, 1);
+});
+
 test('dev: everything missing is only warnings', () => {
-  const { errors, warnings } = checkEnv({}, { accessSync: OK });
+  const { errors, warnings } = checkEnv({}, { accessSync: OK, statSync: FILE });
   assert.deepEqual(errors, []);
   assert.equal(warnings.length, REQUIRED_ENV.length + 1);
 });
 
 test('dev with the fake calendar: no key requirement, one fake-calendar warning', () => {
-  const { errors, warnings } = checkEnv({ ...PROD, NODE_ENV: undefined, DEV_FAKE_CALENDAR: '1', GOOGLE_SERVICE_ACCOUNT_JSON: undefined }, { accessSync: OK });
+  const { errors, warnings } = checkEnv({ ...PROD, NODE_ENV: undefined, DEV_FAKE_CALENDAR: '1', GOOGLE_SERVICE_ACCOUNT_JSON: undefined }, { accessSync: OK, statSync: FILE });
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, ['DEV_FAKE_CALENDAR is on: no real calendar events or Meet links']);
 });
@@ -76,12 +88,12 @@ test('production: PAYHERE_SANDBOX other than \'false\' is one warning, never an 
 
 test('missing PayHere merchant variables never produce an error or warning, in any mode', () => {
   for (const env of [PROD, { ...PROD, NODE_ENV: undefined }]) {
-    assert.deepEqual(checkEnv({ ...env, PAYHERE_MERCHANT_ID: '', PAYHERE_MERCHANT_SECRET: undefined }, { accessSync: OK }), { errors: [], warnings: [] });
+    assert.deepEqual(checkEnv({ ...env, PAYHERE_MERCHANT_ID: '', PAYHERE_MERCHANT_SECRET: undefined }, { accessSync: OK, statSync: FILE }), { errors: [], warnings: [] });
   }
 });
 
 test('no message contains a value from the env', () => {
   const env = { ...PROD, PAYHERE_MERCHANT_SECRET: 'merchant-canary', DEV_FAKE_CALENDAR: 'fake-canary', SITE_ORIGIN: 'https://site.test/bad-canary' };
-  const all = JSON.stringify(checkEnv(env, { accessSync: () => { throw new Error('boom-canary'); } }));
+  const all = JSON.stringify(checkEnv(env, { accessSync: () => { throw new Error('boom-canary'); }, statSync: FILE }));
   for (const c of ['smtp-canary', 'key-canary', 'merchant-canary', 'fake-canary', 'bad-canary', 'boom-canary']) assert.ok(!all.includes(c), c);
 });
