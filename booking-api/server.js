@@ -17,6 +17,9 @@ import { enqueuePostPayment, createHandlers, runSweep, startSweep } from './jobs
 const HOLD_MS = 10 * 60e3;
 // Text-field caps for POST /api/bookings; name, phone and notes end up in calendar events and alert emails.
 const BOOKING_LIMITS = { name: 200, email: 200, phone: 50, notes: 2000 };
+// The one definition of a booking that blocks its slot: paid, or pending with an unexpired hold. Takes one
+// parameter, the current time in ms. Slot listing, the booking insert and the notify clash check all use it.
+const ACTIVE_HOLD = `(status = 'paid' OR (status = 'pending' AND hold_expires >= ?))`;
 const UNAVAILABLE = 'Online booking is not available for this practitioner';
 
 export function loadCatalog() {
@@ -73,8 +76,8 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
     const from = toIso(date, '00:00'), to = new Date(from.getTime() + 24 * 3600e3);
     const busy = await calendar.freeBusy(pro.calendarId, from.toISOString(), to.toISOString());
     releaseExpired();
-    const held = db.prepare(`SELECT start, end FROM bookings WHERE pro=? AND status IN ('pending','paid') AND start < ? AND end > ?`)
-      .all(proId, to.toISOString(), from.toISOString()).map((b) => ({ start: new Date(b.start), end: new Date(b.end) }));
+    const held = db.prepare(`SELECT start, end FROM bookings WHERE pro=? AND ${ACTIVE_HOLD} AND start < ? AND end > ?`)
+      .all(proId, Date.now(), to.toISOString(), from.toISOString()).map((b) => ({ start: new Date(b.start), end: new Date(b.end) }));
     return { pro, type, slots: computeSlots({ date, pro, minutes: type.minutes, busy: [...busy, ...held] }) };
   }
 
@@ -118,8 +121,8 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
       const insert = () => {
         db.exec('BEGIN IMMEDIATE');
         try {
-          const clash = db.prepare(`SELECT 1 FROM bookings WHERE pro=? AND status IN ('pending','paid') AND start < ? AND end > ? AND (status='paid' OR hold_expires >= ?)`)
-            .get(proId, endIso, startIso, Date.now());
+          const clash = db.prepare(`SELECT 1 FROM bookings WHERE pro=? AND ${ACTIVE_HOLD} AND start < ? AND end > ?`)
+            .get(proId, Date.now(), endIso, startIso);
           if (clash) { db.exec('ROLLBACK'); return false; }
           db.prepare(`INSERT INTO bookings (id,pro,type,start,end,name,email,phone,notes,amount,status,hold_expires,created) VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,?)`)
             .run(id, proId, typeId, startIso, endIso, name, email, phone, notes, r.type.priceLKR, Date.now() + HOLD_MS, Date.now());
@@ -165,7 +168,7 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
     let outcome;
     db.exec('BEGIN IMMEDIATE');
     try {
-      const clash = db.prepare(`SELECT id FROM bookings WHERE pro=? AND id<>? AND start < ? AND end > ? AND (status='paid' OR (status='pending' AND hold_expires >= ?))`)
+      const clash = db.prepare(`SELECT id FROM bookings WHERE pro=? AND id<>? AND start < ? AND end > ? AND ${ACTIVE_HOLD}`)
         .get(bk.pro, bk.id, bk.end, bk.start, Date.now());
       outcome = clash ? 'conflict' : 'paid';
       const claimed = db.prepare(`UPDATE bookings SET status=? WHERE id=? AND status IN ('pending','expired','failed')`).run(outcome, bk.id).changes;
