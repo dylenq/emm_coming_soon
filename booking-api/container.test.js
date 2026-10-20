@@ -86,3 +86,14 @@ test('compose pins NODE_ENV=production under environment so env_file cannot over
   const compose = read('docker-compose.casaos.yml');
   assert.match(compose, /^ {4}environment:\n(?: {6}\S.*\n)*? {6}NODE_ENV: production$/m);
 });
+
+test('.dockerignore also excludes nested env files, keys, tests and OS junk', () => {
+  const ign = read('.dockerignore').split('\n').map((l) => l.trim());
+  for (const e of ['**/.env', '**/.env.*', '**/*.pem', '**/google-sa*.json', 'booking-api/*.test.js', 'booking-api/testkit.js', '**/.DS_Store', '**/*.md']) {
+    assert.ok(ign.includes(e), `missing ${e}`);
+  }
+  // Runtime files the server imports or reads must never be ignored.
+  for (const f of ['server.js', 'config.js', 'db.js', 'slots.js', 'calendar.js', 'payhere.js', 'mailer.js', 'contact.js', 'practitioners.js', 'jobs.js', 'catalog.json', 'package.json', 'package-lock.json']) {
+    assert.ok(!ign.some((e) => e === `booking-api/${f}` || e === f), `runtime file ignored: ${f}`);
+  }
+});

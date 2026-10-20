@@ -12,3 +12,11 @@ booking-api/*.db*
 .claude
 .gsd
 *.md
+**/.env
+**/.env.*
+**/*.pem
+**/google-sa*.json
+booking-api/*.test.js
+booking-api/testkit.js
+**/.DS_Store
+**/*.md
