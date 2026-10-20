@@ -6,6 +6,18 @@
 # Then, from the project dir:
 #   docker compose -f docker-compose.casaos.yml up -d --build
 # The container then appears in the CasaOS dashboard.
+#
+# The image runs as the non-root `node` user (uid 1000). Two one-time host steps:
+#  1. An existing booking-data volume was created root-owned. Before the first
+#     start of the non-root image, fix it once (confirm the volume name with
+#     `docker volume ls`; with project name emm-website it is emm-website_booking-data):
+#       docker run --rm -v emm-website_booking-data:/data alpine chown -R 1000:1000 /data
+#     Brand-new volumes inherit node ownership from the image and need nothing.
+#  2. booking-api/google-sa.json is bind-mounted read-only and the production
+#     startup check requires it to be readable. If the host file is chmod 600 and
+#     owned by another uid, the container exits 1 at start. On the host (never in
+#     the image) make it readable by uid 1000: `chown 1000 booking-api/google-sa.json`
+#     or `chmod 644 booking-api/google-sa.json`.
 name: emm-website
 services:
   emm-website:

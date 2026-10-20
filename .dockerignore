@@ -8,3 +8,7 @@ booking-api/node_modules
 booking-api/.env
 booking-api/google-sa.json
 booking-api/*.db*
+.planning
+.claude
+.gsd
+*.md
