@@ -133,10 +133,12 @@ Items acknowledged and deferred at milestone close, most recent first:
 | 2 | verification_deferred_human | /gsd:verify-work 2 |
 | 3 | verification_deferred_human | /gsd:verify-work 3 |
 | 4 | verification_deferred_human | /gsd:verify-work 4 |
+| 5 | verification_deferred_human | /gsd:verify-work 5 |
 
 - Phase 2 is waiting on client data (doc.lk link, practitioner data) and PayHere sandbox credentials.
 - Phase 3 is waiting on the client rotating the PayHere secret and on a container image check on a machine with Docker.
 - Phase 4 is waiting on the owner reviewing site copy (About "Our Story" timeline, practitioner credentials, blog teasers).
+- Phase 5 is waiting on a deployed sandbox run (smoke.js --book, a sandbox payment through to Meet and email, the doc.lk redirect, contact delivery); see docs/LAUNCH.md.
 - All are tracked in `docs/CLIENT-ACTIONS.md` and the phase `*-UAT.md` files.
 
 ## Session Continuity
