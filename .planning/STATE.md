@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 4
 current_phase_name: Content, Cleanup & SEO
 status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-10-20T08:04:52.102Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-10-20T08:09:58.415Z"
 last_activity: 2026-10-20
-last_activity_desc: Phase 3 execution started
-state_head: c68f5d77923c1e944c6712e8fe70818d0c7274b1
+last_activity_desc: Phase 4 execution started
+state_head: ef49d0e678975c43aeaad26a30ebba6e6f6dad43
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 12
-  completed_plans: 10
+  completed_plans: 11
   percent: 20
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-18)
 
 **Core value:** A client can book and pay for an online session with a real practitioner and reliably receive a confirmed calendar slot with a Meet link — or, for an in-person visit, get sent to the right doc.lk page.
-**Current focus:** Phase 3 — Secrets & Container Hardening
+**Current focus:** Phase 4 — Content, Cleanup & SEO
 
 ## Current Position
 
-Phase: 4 (Content, Cleanup & SEO) — READY TO EXECUTE
+Phase: 4 (Content, Cleanup & SEO) — EXECUTING
 Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-10-20 — Phase 3 execution started
+Last activity: 2026-10-20 — Phase 4 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -65,6 +65,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 02 P04 | 10min | 2 tasks | 2 files |
 | Phase 03 P01 | 15min | 3 tasks | 7 files |
 | Phase 03 P02 | 15min | 3 tasks | 8 files |
+| Phase 04 P01 | 15min | 3 tasks | 33 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-05: Missing PayHere config returns 503 before insert (no orphaned hold); local preview loads the API env file
 - [Phase 03]: checkEnv runs only from the entry block; production exits 1, dev warns; PayHere stays degrade-only
 - [Phase 03]: Dockerfile uses explicit COPY allowlist; sitemap.xml COPY deferred to Phase 4
+- [Phase 04]: SITE_URL env wins over site.config.json; invalid origin exits 2 before any write
 
 ### Pending Todos
 
@@ -132,6 +134,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T07:40:14.172Z
-Stopped at: Completed 03-02-PLAN.md
+Last session: 2026-10-20T08:09:58.395Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None

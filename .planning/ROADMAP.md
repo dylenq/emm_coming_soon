@@ -98,6 +98,9 @@ Plans:
   4. Every page has a canonical link and `og:url` built from the configured domain
 
 **Plans**: TBD
+- [x] 04-01-PLAN.md
+- [ ] 04-02-PLAN.md
+
 **UI hint**: yes
 
 ### Phase 5: Launch
@@ -120,5 +123,5 @@ Plans:
 | 1. Reliable Payments | 3/3 | Complete    | 2026-10-18 |
 | 2. Practitioners & Booking Choice | 5/5 | In Progress | - |
 | 3. Secrets & Container Hardening | 2/2 | In Progress | - |
-| 4. Content, Cleanup & SEO | 0/TBD | Not started | - |
+| 4. Content, Cleanup & SEO | 1/2 | In Progress | - |
 | 5. Launch | 0/TBD | Not started | - |

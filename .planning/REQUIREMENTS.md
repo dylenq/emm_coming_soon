@@ -45,9 +45,9 @@
 
 ### SEO
 
-- [ ] **SEO-01**: `sitemap.xml` lists all public pages using a configurable production domain
-- [ ] **SEO-02**: Every page has a canonical link and `og:url`
-- [ ] **SEO-03**: `robots.txt` points to the sitemap
+- [x] **SEO-01**: `sitemap.xml` lists all public pages using a configurable production domain
+- [x] **SEO-02**: Every page has a canonical link and `og:url`
+- [x] **SEO-03**: `robots.txt` points to the sitemap
 
 ### Launch
 
@@ -99,9 +99,9 @@
 | TEST-03 | Phase 2 | Complete |
 | SITE-01 | Phase 4 | Pending |
 | SITE-02 | Phase 4 | Pending |
-| SEO-01 | Phase 4 | Pending |
-| SEO-02 | Phase 4 | Pending |
-| SEO-03 | Phase 4 | Pending |
+| SEO-01 | Phase 4 | Complete |
+| SEO-02 | Phase 4 | Complete |
+| SEO-03 | Phase 4 | Complete |
 | LAUNCH-01 | Phase 5 | Pending |
 | LAUNCH-02 | Phase 5 | Pending |
 
