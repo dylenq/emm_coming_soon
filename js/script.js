@@ -1,15 +1,9 @@
 // Enhanced JavaScript for Every Mind Matters Website
 
-// Global Variables
-let currentStep = 1
-let currentService = ""
-const totalSteps = 3
-
 // DOM Elements
 const mobileMenu = document.getElementById("mobile-menu")
 const navMenu = document.getElementById("nav-menu")
 const modal = document.getElementById("booking-modal")
-const modalTitle = document.getElementById("modal-title")
 
 // Initialize when DOM is loaded
 document.addEventListener("DOMContentLoaded", () => {
@@ -25,13 +19,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Website Initialization
 function initializeWebsite() {
-  // Set minimum date for booking to today
-  const dateInput = document.getElementById("preferred-date")
-  if (dateInput) {
-    const today = new Date().toISOString().split("T")[0]
-    dateInput.setAttribute("min", today)
-  }
-
   // Initialize navbar scroll effect
   handleNavbarScroll()
 
@@ -63,21 +50,9 @@ function setupEventListeners() {
 
   // Form submissions
   const contactForm = document.getElementById("contact-form")
-  const bookingForm = document.getElementById("booking-form")
 
   if (contactForm) {
     contactForm.addEventListener("submit", handleContactFormSubmit)
-  }
-
-  if (bookingForm) {
-    bookingForm.addEventListener("submit", handleBookingFormSubmit)
-
-    // Update summary when form fields change
-    const dateField = document.getElementById("preferred-date")
-    const timeField = document.getElementById("preferred-time")
-
-    if (dateField) dateField.addEventListener("change", updateBookingSummary)
-    if (timeField) timeField.addEventListener("change", updateBookingSummary)
   }
 
   // Track analytics events
@@ -267,48 +242,11 @@ function setupDropdownNavigation() {
 }
 
 // Modal Functions
-function openBookingModal(service) {
-  currentService = service
-  currentStep = 1
-
-  const titles = {
-    "in-person": "Book In-Person Session",
-    online: "Book Online Session",
-    coaching: "Book Life Coaching Session",
-    reiki: "Book Reiki Healing Session",
-    assessment: "Schedule Psychological Assessment",
-    therapy: "Book Therapy Session",
-  }
-
-  if (modalTitle) {
-    modalTitle.textContent = titles[service] || "Book a Session"
-  }
-
-  // Reset form and show first step
-  resetBookingForm()
-  showStep(1)
-  updateBookingSummary()
-
-  if (modal) {
-    modal.style.display = "block"
-    document.body.style.overflow = "hidden"
-
-    // Focus management for accessibility
-    const firstInput = modal.querySelector("input, select, textarea")
-    if (firstInput) {
-      setTimeout(() => firstInput.focus(), 100)
-    }
-  }
-
-  trackEvent("Modal", "Open", service)
-}
-
 function closeModal() {
   if (modal) {
     modal.style.display = "none"
     document.body.style.overflow = "auto"
-    resetBookingForm()
-    trackEvent("Modal", "Close", currentService)
+    trackEvent("Modal", "Close", "booking")
   }
 }
 
@@ -316,132 +254,6 @@ function handleModalClick(e) {
   if (e.target === modal) {
     closeModal()
   }
-}
-
-// Booking Form Step Management
-function nextStep() {
-  if (validateCurrentStep()) {
-    if (currentStep < totalSteps) {
-      currentStep++
-      showStep(currentStep)
-      updateBookingSummary()
-    }
-  }
-}
-
-function prevStep() {
-  if (currentStep > 1) {
-    currentStep--
-    showStep(currentStep)
-  }
-}
-
-function showStep(step) {
-  // Hide all steps
-  document.querySelectorAll(".form-step").forEach((stepEl) => {
-    stepEl.classList.remove("active")
-  })
-
-  // Show current step
-  const currentStepEl = document.getElementById(`step-${step}`)
-  if (currentStepEl) {
-    currentStepEl.classList.add("active")
-  }
-
-  // Update progress indicator if exists
-  updateProgressIndicator(step)
-}
-
-function validateCurrentStep() {
-  const currentStepEl = document.getElementById(`step-${currentStep}`)
-  if (!currentStepEl) return false
-
-  const requiredFields = currentStepEl.querySelectorAll("[required]")
-  let isValid = true
-
-  requiredFields.forEach((field) => {
-    if (!field.value.trim()) {
-      showFieldError(field, "This field is required")
-      isValid = false
-    } else {
-      clearFieldError(field)
-
-      // Additional validation
-      if (field.type === "email" && !validateEmail(field.value)) {
-        showFieldError(field, "Please enter a valid email address")
-        isValid = false
-      }
-
-      if (field.type === "tel" && !validatePhone(field.value)) {
-        showFieldError(field, "Please enter a valid phone number")
-        isValid = false
-      }
-    }
-  })
-
-  return isValid
-}
-
-function resetBookingForm() {
-  const form = document.getElementById("booking-form")
-  if (form) {
-    form.reset()
-    clearAllFieldErrors()
-    currentStep = 1
-    showStep(1)
-  }
-}
-
-function updateBookingSummary() {
-  const serviceNames = {
-    "in-person": "In-Person Therapy",
-    online: "Online Therapy",
-    coaching: "Life Coaching",
-    reiki: "Reiki Healing",
-    assessment: "Psychological Assessment",
-    therapy: "Individual Therapy",
-  }
-
-  const summaryService = document.getElementById("summary-service")
-  const summaryDate = document.getElementById("summary-date")
-  const summaryTime = document.getElementById("summary-time")
-
-  if (summaryService) {
-    summaryService.textContent = serviceNames[currentService] || "Selected Service"
-  }
-
-  const dateField = document.getElementById("preferred-date")
-  const timeField = document.getElementById("preferred-time")
-
-  if (summaryDate && dateField && dateField.value) {
-    const date = new Date(dateField.value)
-    summaryDate.textContent = date.toLocaleDateString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    })
-  } else if (summaryDate) {
-    summaryDate.textContent = "Not selected"
-  }
-
-  if (summaryTime && timeField && timeField.value) {
-    const time = timeField.value
-    const [hours, minutes] = time.split(":")
-    const timeObj = new Date()
-    timeObj.setHours(Number.parseInt(hours), Number.parseInt(minutes))
-    summaryTime.textContent = timeObj.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    })
-  } else if (summaryTime) {
-    summaryTime.textContent = "Not selected"
-  }
-}
-
-function updateProgressIndicator(step) {
-  // This function can be enhanced to show a visual progress indicator
 }
 
 // Form Validation
@@ -512,14 +324,6 @@ function clearFieldError(field) {
   }
 }
 
-function clearAllFieldErrors() {
-  document.querySelectorAll(".field-error").forEach((error) => error.remove())
-  document.querySelectorAll("input, select, textarea").forEach((field) => {
-    field.style.borderColor = "var(--primary-200)"
-    field.removeAttribute("aria-invalid")
-  })
-}
-
 // Form Submission Handlers
 async function handleContactFormSubmit(e) {
   e.preventDefault()
@@ -558,43 +362,6 @@ async function handleContactFormSubmit(e) {
     submitBtn.innerHTML = originalText
     submitBtn.disabled = false
   }
-}
-
-function handleBookingFormSubmit(e) {
-  e.preventDefault()
-
-  if (!validateCurrentStep()) {
-    return
-  }
-
-  const formData = new FormData(e.target)
-  const data = Object.fromEntries(formData)
-  data.service = currentService
-  data.step = currentStep
-
-  // Show loading state
-  const submitBtn = e.target.querySelector('button[type="submit"]')
-  const originalText = submitBtn.innerHTML
-  submitBtn.innerHTML = '<span class="loading"></span> Confirming Booking...'
-  submitBtn.disabled = true
-
-  // Simulate booking submission
-  setTimeout(() => {
-    // Reset button
-    submitBtn.innerHTML = originalText
-    submitBtn.disabled = false
-
-    // Show success message and close modal
-    showSuccessMessage(
-      document.body,
-      "Booking request submitted successfully! We'll contact you within 2 hours to confirm your appointment.",
-    )
-    closeModal()
-
-    // Track analytics
-    trackEvent("Form", "Submit", "Booking Form")
-    trackEvent("Booking", "Complete", currentService)
-  }, 2000)
 }
 
 function showSuccessMessage(container, message) {
