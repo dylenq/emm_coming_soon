@@ -26,6 +26,10 @@ services:
     container_name: emm-website
     restart: unless-stopped
     env_file: ./booking-api/.env
+    # Pinned here because environment: wins over env_file, so the operator's .env cannot turn
+    # off the production startup enforcement (booking-api/config.js).
+    environment:
+      NODE_ENV: production
     ports:
       - "8091:3000"
       # Transitional: the old emm-api.yeetserver.org proxy target. Keeps PayHere notify

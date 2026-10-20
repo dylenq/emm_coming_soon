@@ -77,3 +77,8 @@ test('.dockerignore excludes planning, tooling and secrets', () => {
     assert.ok(ign.includes(e), `missing ${e}`);
   }
 });
+
+test('compose pins NODE_ENV=production under environment so env_file cannot override it', () => {
+  const compose = read('docker-compose.casaos.yml');
+  assert.match(compose, /^ {4}environment:\n(?: {6}\S.*\n)*? {6}NODE_ENV: production$/m);
+});
