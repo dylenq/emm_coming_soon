@@ -11,6 +11,7 @@ import { checkoutHash, checkoutUrl, fmtAmount, verifyNotify } from './payhere.js
 import * as realMailer from './mailer.js';
 import { validateContact, rateLimiter, EMAIL_RE } from './contact.js';
 import { isOnlineBookable, publicEntry, catalogWarnings } from './practitioners.js';
+import { checkEnv } from './config.js';
 import { enqueuePostPayment, createHandlers, runSweep, startSweep } from './jobs.js';
 
 const HOLD_MS = 10 * 60e3;
@@ -181,6 +182,11 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
 const isEntry = import.meta.main ?? (process.argv[1] ? realpathSync(process.argv[1]) === fileURLToPath(import.meta.url) : false);
 if (isEntry) {
   const env = process.env;
+  // Production refuses an unsafe config before the database is opened or the port bound; elsewhere these are warnings.
+  const { errors, warnings } = checkEnv(env);
+  for (const w of warnings) console.warn('config warning: ' + w);
+  for (const e of errors) console.error('config error: ' + e);
+  if (errors.length) process.exit(1);
   const db = openDb(env.DB_PATH || './bookings.db');
   const catalog = loadCatalog();
   let sweeper;
