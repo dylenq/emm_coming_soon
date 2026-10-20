@@ -65,3 +65,29 @@ test('LAUNCH.md contains no secret-shaped strings', () => {
   assert.doesNotMatch(doc, /-----BEGIN/);
   assert.doesNotMatch(doc, /[a-z0-9._-]+@(gmail|googlemail|yahoo|hotmail|outlook)\.com/i);
 });
+
+test('LAUNCH.md states the exact PAYHERE_SANDBOX rule', () => {
+  const row = doc.split('\n').find((l) => l.startsWith('| PAYHERE_SANDBOX |'));
+  assert.ok(row);
+  assert.match(row, /exact lowercase value `false`/);
+  for (const v of ['False', '0']) assert.ok(row.includes(`\`${v}\``), `row must name ${v} as staying in sandbox`);
+  assert.match(row, /[Uu]nset/);
+});
+
+test('LAUNCH.md describes the smoke output: FAIL lines, SKIP is not a failure, summary line', () => {
+  assert.match(doc, /no line starts with `FAIL`/);
+  assert.match(doc, /`N passed, M failed`/);
+  assert.match(doc, /`SKIP`[^\n]*is not a failure/);
+  assert.doesNotMatch(doc, /every line is PASS/);
+});
+
+test('LAUNCH.md backs up the database before deploy and rolls back without a detached HEAD', () => {
+  const deploy = doc.slice(doc.indexOf('## 8. '), doc.indexOf('## 9. '));
+  assert.match(deploy, /Back up `\/data\/bookings\.db`/);
+  assert.ok(deploy.indexOf('Back up') < deploy.indexOf('up -d --build'), 'backup must come before the deploy command');
+  const rollback = doc.slice(doc.indexOf('## 11. '));
+  assert.doesNotMatch(rollback, /git checkout <previous-commit>/);
+  assert.match(rollback, /git switch -c rollback-/);
+  assert.match(rollback, /previous image tag/);
+  assert.match(rollback, /restore the pre-deploy backup/);
+});

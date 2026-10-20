@@ -30,7 +30,7 @@ Edit `booking-api/.env` on the host. The Dockerfile sets `NODE_ENV=production` a
 | GOOGLE_SERVICE_ACCOUNT_JSON | /run/secrets/google-sa.json | Required. Path of the bind-mounted key file; it must be a readable file. |
 | PAYHERE_MERCHANT_ID | 12345 | Sandbox id until section 10, then the live id. |
 | PAYHERE_MERCHANT_SECRET | REPLACE_ME | Sandbox secret until section 10, then the live secret. Never commit it. |
-| PAYHERE_SANDBOX | true | Keep `true` until section 10; set `false` for live. |
+| PAYHERE_SANDBOX | true | Keep `true` until section 10. Only the exact lowercase value `false` turns sandbox off. Unset, `False`, `FALSE`, `0`, `no` or a value with a trailing space all stay in sandbox. |
 | TRUST_PROXY | 1 | Number of reverse proxies in front of the container (per-IP rate limiting). |
 | DB_PATH | /data/bookings.db | Set by the Dockerfile; lives on the booking-data volume. |
 | TZ | Asia/Colombo | Fixed site timezone. |
@@ -69,6 +69,8 @@ Repeat for every online-bookable practitioner.
 
 ## 8. Deploy
 
+- [ ] Back up `/data/bookings.db` before every deploy. Stop the app first so the SQLite write-ahead log is flushed, then copy the database and any `-wal` and `-shm` files into a timestamped folder on the volume: `docker compose -f docker-compose.casaos.yml stop`, then `docker run --rm -v emm-website_booking-data:/data alpine sh -c 'd=/data/backups/$(date +%Y%m%d-%H%M%S); mkdir -p "$d" && cp -p /data/bookings.db* "$d"/'`. Also copy the folder off the volume.
+  Check: `docker run --rm -v emm-website_booking-data:/data alpine ls -lR /data/backups` lists `bookings.db` in the newest folder.
 - [ ] `docker compose -f docker-compose.casaos.yml up -d --build`
   Check: `docker logs emm-website` shows the server listening and no `config error:` line.
 - [ ] Check the container runs non-root.
@@ -77,7 +79,7 @@ Repeat for every online-bookable practitioner.
 ## 9. Smoke test (sandbox)
 
 - [ ] Read-only run (GET requests only): `node booking-api/smoke.js https://<domain>`. Add `--site-url https://<domain>` if the sitemap is not yet the source of truth. Exit codes: 0 all passed, 1 a check failed, 2 bad usage.
-  Check: every line is PASS (doc.lk shows SKIP until a practitioner has a link) and the exit code is 0.
+  Check: the exit code is 0 and no line starts with `FAIL`. Each check prints one `PASS`, `SKIP` or `FAIL` line, and the run ends with a summary line `N passed, M failed`. A `SKIP` (doc.lk shows it until a practitioner has a link) is not a failure; it is counted in `N passed`. `WARN` and `NOTE` lines (printed with `--book` and `--send-contact`) are informational.
 - [ ] Optional `--book`: books the first open slot and checks the PayHere sandbox checkout form. Sandbox only: it reads `GET /api/config` first and refuses, with no booking created, unless the payments mode is `sandbox` (it also refuses any non-sandbox checkout URL). Against a sandbox server it leaves a pending booking that holds the slot for 10 minutes.
 - [ ] Optional `--send-contact`: posts a message marked "[SMOKE TEST - please ignore]". Delivery is a manual inbox check at `CONTACT_TO`.
 - [ ] Manual: complete a sandbox payment in a browser through to the Meet link and the confirmation email.
@@ -97,5 +99,6 @@ Do these in order.
 
 ## 11. Rollback
 
-- [ ] Redeploy the previous image tag or git commit: `git checkout <previous-commit>` then `docker compose -f docker-compose.casaos.yml up -d --build`. The `booking-data` volume is preserved, so bookings survive.
+- [ ] Tag every release you deploy (`git tag release-YYYYMMDD-N`, push the tag). To roll back, stop the app, then go to the previous release without detaching HEAD: `git switch -c rollback-<date> <previous-release-tag>` (or deploy the previous image tag if you build images elsewhere), then `docker compose -f docker-compose.casaos.yml up -d --build`. When the fix is ready, `git switch <your-branch>` and deploy again.
+- [ ] The `booking-data` volume is kept, so bookings survive a rollback. If the newer release changed the database schema, the older code runs against a migrated database; if it fails to start or misbehaves, stop the app and restore the pre-deploy backup from `/data/backups` (section 8) over `/data/bookings.db` (and its `-wal` and `-shm` files), accepting that bookings made after the backup are lost.
   Check: `node booking-api/smoke.js https://<domain>` exits 0.
