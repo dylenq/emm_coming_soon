@@ -87,6 +87,15 @@ test('a canonical outside the configured domain fails and --site-url overrides t
   assert.equal(ok.failures, 0);
 });
 
+test('a look-alike canonical host or port does not pass the origin check', async (t) => {
+  for (const href of ['https://example.test.evil.example/', 'https://example.test:8443/', 'http://example.test/']) {
+    const { base } = await start(t, { files: { ...SITE, 'index.html': PAGE.replace('https://example.test/', href) } });
+    const lines = [];
+    await runSmoke({ baseUrl: base, log: (l) => lines.push(l) });
+    assert.ok(lines.some((l) => l.startsWith('FAIL canonical tag')), href);
+  }
+});
+
 test('a missing sitemap fails; blocked paths fail on 200 and pass on 403 or 404', async (t) => {
   const { base } = await start(t, { files: { 'index.html': PAGE, 'professionals.html': PAGE } });
   const lines = [];

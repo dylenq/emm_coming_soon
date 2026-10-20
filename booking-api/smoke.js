@@ -70,7 +70,9 @@ export async function runSmoke({ baseUrl, book = false, sendContact = false, sit
     const tag = homeHtml.match(/<link\b[^>]*\brel=["']canonical["'][^>]*>/i)?.[0];
     const href = tag?.match(/\bhref=["']([^"']+)["']/i)?.[1];
     if (!href) throw new Error('no canonical link on /');
-    if (!href.startsWith(origin)) throw new Error('canonical is not on the configured domain');
+    let hrefOrigin;
+    try { hrefOrigin = new URL(href, baseUrl).origin; } catch { throw new Error('canonical is not a valid URL'); }
+    if (hrefOrigin !== origin) throw new Error('canonical is not on the configured domain');
   });
   for (const path of BLOCKED_PATHS) {
     await check(`blocked ${path}`, async () => {
