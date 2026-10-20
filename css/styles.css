@@ -1699,14 +1699,6 @@ form {
   padding: var(--space-2xl);
 }
 
-.form-step {
-  display: none;
-}
-
-.form-step.active {
-  display: block;
-}
-
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
