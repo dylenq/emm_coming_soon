@@ -385,3 +385,41 @@ test('the alert for a missing Meet link is retried and logged like any alert (D-
   assert.equal(errorLines(spy).filter((l) => l.includes('ADMIN ALERT FAILED:') && l.includes('b1')).length, 2);
   assert.equal(jobOf(db, 'b1', 'admin_alert_incomplete').status, 'done');
 });
+
+// Wraps a db so the first call to `method` whose SQL matches `pattern` throws, like SQLITE_BUSY would.
+function flaky(db, method, pattern) {
+  let thrown = 0;
+  return new Proxy(db, {
+    get(target, prop) {
+      const v = target[prop];
+      if (typeof v !== 'function') return v;
+      if (prop !== method) return v.bind(target);
+      return (sql, ...rest) => {
+        if (!thrown && pattern.test(sql)) { thrown += 1; throw new Error('database is locked'); }
+        return v.call(target, sql, ...rest);
+      };
+    },
+  });
+}
+
+for (const [name, method, pattern] of [
+  ['finish() throwing', 'exec', /^BEGIN IMMEDIATE/],
+  ['alertIfIncomplete throwing', 'prepare', /SELECT kind, status FROM jobs/],
+]) {
+  test(`${name} once does not abort the sweep or re-send a succeeded email`, async (t) => {
+    const errors = quiet(t);
+    const { db, stubs, handlers } = setup();
+    queue(db);
+    const sweepDb = flaky(db, method, pattern);
+    await runSweep({ db: sweepDb, handlers, now: T0 });
+    // The other job in the same sweep still ran, and both are settled.
+    assert.equal(stubs.calls.createEvent.length, 1);
+    assert.equal(stubs.calls.sendConfirmation.length, 1);
+    assert.deepEqual(rows(db, 'b1').map((r) => r.status), ['done', 'done']);
+    assert.ok(errorLines(errors).some((l) => l.startsWith('SWEEP FINISH FAILED:') && l.includes('b1')));
+    // The lease expiring later must not run anything again.
+    await runSweep({ db, handlers, now: T0 + DAY });
+    assert.equal(stubs.calls.createEvent.length, 1);
+    assert.equal(stubs.calls.sendConfirmation.length, 1);
+  });
+}

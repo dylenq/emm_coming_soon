@@ -53,6 +53,20 @@ function finish(db, job, { status, nextAttempt, error, now = Date.now() }) {
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
+// Isolates a finish() failure to its own job: a throw (SQLITE_BUSY, a failing alert decision) must neither abort the
+// sweep nor leave a succeeded job leased, because the lease expiring would run it, and re-send its email, again.
+// The fallback is a bare status UPDATE without the alert decision, so a settled job is never re-leased.
+function settle(db, job, result) {
+  try { finish(db, job, result); return; } catch (e) {
+    console.error(`SWEEP FINISH FAILED: ${job.kind} booking ${job.booking_id} job ${job.id}: ${errorMessage(e)}`);
+  }
+  try {
+    db.prepare('UPDATE jobs SET status = ?, next_attempt = ?, last_error = ? WHERE id = ?').run(result.status, result.nextAttempt, result.error, job.id);
+  } catch (e) {
+    console.error(`SWEEP FINISH FALLBACK FAILED: ${job.kind} booking ${job.booking_id} job ${job.id}: ${errorMessage(e)}`);
+  }
+}
+
 // Runs every job that is due at `now` and returns how many were attempted. Time is a parameter so tests never wait.
 export async function runSweep({ db, handlers, now = Date.now() }) {
   // The confirmation waits until the event step is done or given up (D-02), so it can carry the Meet link.
@@ -75,7 +89,7 @@ export async function runSweep({ db, handlers, now = Date.now() }) {
       const message = 'attempts used up by interrupted claims';
       const alert = job.kind.startsWith('admin_alert');
       console.error(`${alert ? 'ADMIN ALERT GAVE UP:' : 'POST-PAYMENT GAVE UP:'} ${job.kind} booking ${job.booking_id} after ${job.attempts} attempts: ${message}`);
-      finish(db, job, { status: 'gave_up', nextAttempt: job.next_attempt, error: message, now });
+      settle(db, job, { status: 'gave_up', nextAttempt: job.next_attempt, error: message, now });
       continue;
     }
     let failed = false, failure;
@@ -84,7 +98,7 @@ export async function runSweep({ db, handlers, now = Date.now() }) {
       await handlers[job.kind](job.booking_id); // never inside a transaction
     } catch (e) { failed = true; failure = e; }
     if (!failed) {
-      finish(db, job, { status: 'done', nextAttempt: job.next_attempt, error: null, now });
+      settle(db, job, { status: 'done', nextAttempt: job.next_attempt, error: null, now });
       continue;
     }
     const message = errorMessage(failure);
@@ -94,9 +108,9 @@ export async function runSweep({ db, handlers, now = Date.now() }) {
     console.error(`${alert ? 'ADMIN ALERT FAILED:' : 'POST-PAYMENT STEP FAILED:'} ${job.kind} booking ${job.booking_id} attempt ${attempts}/${MAX_ATTEMPTS}: ${message}`);
     if (delay === null) {
       console.error(`${alert ? 'ADMIN ALERT GAVE UP:' : 'POST-PAYMENT GAVE UP:'} ${job.kind} booking ${job.booking_id} after ${attempts} attempts: ${message}`);
-      finish(db, job, { status: 'gave_up', nextAttempt: job.next_attempt, error: message, now });
+      settle(db, job, { status: 'gave_up', nextAttempt: job.next_attempt, error: message, now });
     } else {
-      finish(db, job, { status: 'pending', nextAttempt: now + delay, error: message, now });
+      settle(db, job, { status: 'pending', nextAttempt: now + delay, error: message, now });
     }
   }
 }
