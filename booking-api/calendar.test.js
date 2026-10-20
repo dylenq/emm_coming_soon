@@ -111,3 +111,16 @@ test('a 403 rate-limit rejection is transient, any other 403 is not', async (t) 
   assert.equal(calls.insert.length, 2);
   assert.equal(out.meetLink, null);
 });
+
+test('a 409 that resolves to a cancelled event is a failure, not a recovery', async () => {
+  const { cal, calls } = fake({ inserts: [rej({ status: 409 })], gets: [ok({ id: eventId, status: 'cancelled' })] });
+  await assert.rejects(createEvent(args, { cal }), /cancelled/);
+  assert.equal(calls.insert.length, 1);
+  assert.equal(calls.get.length, 1);
+});
+
+test('a cancelled event behind a 409 on the plain-event fallback is a failure too', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { cal } = fake({ inserts: [rej({ status: 400 }), rej({ status: 409 })], gets: [ok({ id: eventId, status: 'cancelled' })] });
+  await assert.rejects(createEvent(args, { cal }), /cancelled/);
+});

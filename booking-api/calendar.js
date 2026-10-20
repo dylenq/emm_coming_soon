@@ -48,7 +48,13 @@ export async function createEvent({ calendarId, summary, description, start, end
   const cal = deps.cal ?? client();
   const eventId = bookingId.replaceAll('-', '');
   const body = { id: eventId, summary, description, start: { dateTime: start }, end: { dateTime: end } };
-  const existing = () => cal.events.get({ calendarId, eventId }, REQUEST_OPTIONS);
+  // A 409 means the id was used before. Google keeps deleted events with status 'cancelled'; that is not a live
+  // booking, so it fails the job (retry, then admin alert) instead of being recorded as done.
+  const existing = async () => {
+    const got = await cal.events.get({ calendarId, eventId }, REQUEST_OPTIONS);
+    if (got?.data?.status === 'cancelled') throw new Error('Calendar event for this booking exists but is cancelled');
+    return got;
+  };
   let r;
   try {
     r = await cal.events.insert({
