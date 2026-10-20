@@ -659,7 +659,7 @@ for (const [label, patch] of [
   test(`POST /api/bookings with PayHere config unset (${label}) -> 503, no row, slot stays open`, async (t) => {
     const warn = t.mock.method(console, 'warn', () => {});
     const { db, post, get } = await start(t, { env: { ...ENV, ...patch } });
-    const warned = warn.mock.calls.filter((c) => String(c.arguments[0]).includes('PAYHERE_MERCHANT_SECRET'));
+    const warned = warn.mock.calls.filter((c) => String(c.arguments[0]).startsWith('PAYHERE_MERCHANT_ID or PAYHERE_MERCHANT_SECRET is not set'));
     assert.equal(warned.length, 1);
     for (let i = 0; i < 2; i++) {
       const res = await book(post);

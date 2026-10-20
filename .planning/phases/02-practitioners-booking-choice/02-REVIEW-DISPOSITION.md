@@ -17,9 +17,9 @@ findings:
     title: "emm-local preview can load real `.env` secrets and live settings"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Test asserts on the warning only by a substring of the message"
-open: 1
+open: 0
 total: 4
 recorded: 2026-10-19T20:39:27.417Z
 ---
@@ -31,7 +31,7 @@ recorded: 2026-10-19T20:39:27.417Z
 | WR-01 | warning | fixed | 02-REVIEW-FIX.md |
 | WR-02 | warning | fixed | 02-REVIEW-FIX.md |
 | WR-03 | warning | fixed | 02-REVIEW-FIX.md |
-| IN-01 | info | open | - |
+| IN-01 | info | fixed | 03-01-PLAN.md |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
