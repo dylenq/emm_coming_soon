@@ -148,6 +148,9 @@ test('--book passes against the sandbox checkout and prints no secret values', a
   assert.equal(calls.filter((c) => c.method === 'POST').length, 2);
   const text = lines.join('\n');
   for (const secret of [PAY_ENV.PAYHERE_MERCHANT_ID, 'smoke-test@example.invalid', PAY_ENV.PAYHERE_MERCHANT_SECRET]) assert.ok(!text.includes(secret), 'leaked a value');
+  // The checkout form is only validated, never posted to PayHere.
+  assert.ok(calls.every((c) => !c.url.includes('payhere.lk')), 'a request went to payhere.lk');
+  assert.ok(calls.every((c) => c.url.startsWith(base)), 'a request left the target server');
 });
 
 test('--book logs no checkout field values', async (t) => {
@@ -179,6 +182,7 @@ test('--book refuses up front when payments are live or off and never POSTs', as
     assert.equal(failures, 1, mode);
     assert.ok(lines.some((l) => l.startsWith('FAIL booking checkout') && l.includes(mode)), lines.join('\n'));
     assert.equal(calls.filter((c) => c.method === 'POST').length, 0, mode);
+    assert.ok(calls.every((c) => !c.url.includes('payhere.lk')), mode);
   }
 });
 
@@ -246,6 +250,16 @@ test('parseArgs rejects a bad --site-url and keeps flags intact', () => {
   assert.equal(ok.book, true);
 });
 
+test('parseArgs rejects a second URL, an unknown flag, a non-http base and no URL', () => {
+  for (const bad of [[], ['http://a.test', 'http://b.test'], ['http://a.test', '--nope'], ['ftp://a.test'], ['not a url'], ['--book']]) {
+    assert.ok(parseArgs(bad).error, JSON.stringify(bad));
+  }
+  const ok = parseArgs(['https://a.test///', '--send-contact']);
+  assert.equal(ok.baseUrl, 'https://a.test');
+  assert.equal(ok.sendContact, true);
+  assert.equal(ok.book, false);
+});
+
 test('the CLI exits 2 on a --site-url that swallows a flag', async () => {
   const r = await cli(['http://127.0.0.1:1', '--site-url', '--book']);
   assert.equal(r.code, 2);
@@ -257,6 +271,10 @@ test('the CLI exits 0 when healthy, 1 when unreachable and 2 without a URL', asy
   const ok = await cli([base]);
   assert.equal(ok.code, 0);
   assert.match(ok.out, /PASS home page/);
+  // doc.lk is a SKIP line on a catalog without links; it is not a failure and the last line is the summary.
+  assert.match(ok.out, /^SKIP doc\.lk links$/m);
+  assert.doesNotMatch(ok.out, /^FAIL /m);
+  assert.match(ok.out.trimEnd().split('\n').pop(), /^\d+ passed, 0 failed$/);
   const port = await freePort();
   const bad = await cli([`http://127.0.0.1:${port}`]);
   assert.equal(bad.code, 1);
