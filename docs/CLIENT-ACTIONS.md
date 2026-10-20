@@ -1,6 +1,6 @@
 # Client actions
 
-Open items that need a person, not code. The Phase 5 launch checklist absorbs this list.
+Open items that need a person, not code. [LAUNCH.md](LAUNCH.md) is the launch-day runbook; it links back to this list.
 
 ## Client
 
