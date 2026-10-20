@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { createApp } from './server.js';
 import { CATALOG, makeStubs } from './testkit.js';
-import { runSmoke } from './smoke.js';
+import { parseArgs, runSmoke } from './smoke.js';
 
 const SMOKE = fileURLToPath(new URL('./smoke.js', import.meta.url));
 
@@ -233,6 +233,23 @@ test('an unreachable server is a FAIL line, never a crash', async () => {
   const { failures } = await runSmoke({ baseUrl: `http://127.0.0.1:${port}`, log: (l) => lines.push(l) });
   assert.ok(failures > 0);
   assert.ok(lines.some((l) => l.startsWith('FAIL ')));
+});
+
+test('parseArgs rejects a bad --site-url and keeps flags intact', () => {
+  const U = 'http://x.test';
+  for (const bad of [[U, '--site-url'], [U, '--site-url', '--book'], [U, '--site-url', 'not a url'], [U, '--site-url', 'ftp://a.test'], [U, '--site-url', 'https://a.test/path']]) {
+    assert.ok(parseArgs(bad).error, bad.join(' '));
+  }
+  const ok = parseArgs([U, '--book', '--site-url', 'https://a.test/']);
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.siteUrl, 'https://a.test');
+  assert.equal(ok.book, true);
+});
+
+test('the CLI exits 2 on a --site-url that swallows a flag', async () => {
+  const r = await cli(['http://127.0.0.1:1', '--site-url', '--book']);
+  assert.equal(r.code, 2);
+  assert.match(r.out, /usage/);
 });
 
 test('the CLI exits 0 when healthy, 1 when unreachable and 2 without a URL', async (t) => {

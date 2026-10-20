@@ -5,14 +5,22 @@ import { fileURLToPath } from 'node:url';
 const TIMEOUT_MS = 10000;
 const USAGE = 'usage: node smoke.js <BASE_URL> [--book] [--send-contact] [--site-url <origin>]';
 
-// Returns { baseUrl, book, sendContact, siteUrl } or { error }. Only http(s) URLs are accepted.
+// Returns { baseUrl, book, sendContact, siteUrl } or { error }. Only http(s) URLs are accepted; --site-url must be a plain origin.
 export function parseArgs(argv) {
   const out = { baseUrl: null, book: false, sendContact: false, siteUrl: undefined };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--book') out.book = true;
     else if (a === '--send-contact') out.sendContact = true;
-    else if (a === '--site-url') { out.siteUrl = argv[i + 1]; i += 1; }
+    else if (a === '--site-url') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--')) return { error: USAGE };
+      let su;
+      try { su = new URL(v); } catch { return { error: USAGE }; }
+      if ((su.protocol !== 'http:' && su.protocol !== 'https:') || su.origin !== v.replace(/\/+$/, '')) return { error: USAGE };
+      out.siteUrl = su.origin;
+      i += 1;
+    }
     else if (a.startsWith('--') || out.baseUrl) return { error: USAGE };
     else out.baseUrl = a;
   }
