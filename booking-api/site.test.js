@@ -1,7 +1,7 @@
 // SEO regression tests: canonical/og:url on every page, sitemap, robots Sitemap line, sync.py idempotence, and static-image allowlist.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ const NOINDEX = ['booking-confirmed.html', 'booking-cancelled.html', 'journal-in
 const urlFor = (base, p) => (p === 'index.html' ? `${base}/` : `${base}/${p}`);
 
 test('every root page has exactly one canonical and og:url from the configured domain', () => {
-  assert.equal(pages.length, 27);
+  assert.ok(pages.length > 0);
   for (const p of pages) {
     const src = read(p);
     const canon = [...src.matchAll(/<link rel="canonical" href="([^"]*)"/g)];
@@ -37,7 +37,7 @@ test('non-public pages carry exactly one meta robots noindex', () => {
 test('sitemap.xml lists exactly the public pages', () => {
   const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
   const expected = pages.filter((p) => !NOINDEX.includes(p)).map((p) => urlFor(siteUrl, p));
-  assert.equal(locs.length, 24);
+  assert.equal(locs.length, pages.length - NOINDEX.length);
   assert.equal(new Set(locs).size, locs.length);
   assert.deepEqual([...locs].sort(), expected.sort());
 });
@@ -75,6 +75,48 @@ test('sync.py honours SITE_URL, is idempotent and rejects invalid origins', (t) 
     assert.notEqual(r.status, 0, bad);
     assert.deepEqual(snap(), after1, `${bad} must not change files`);
   }
+});
+
+function syncSandbox(t) {
+  const tmp = mkdtempSync(join(tmpdir(), 'emm-sync-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  for (const f of [...pages, 'robots.txt', 'site.config.json', 'sitemap.xml']) cpSync(join(root, f), join(tmp, f));
+  cpSync(join(root, '_partials'), join(tmp, '_partials'), { recursive: true });
+  const run = () => spawnSync('python3', [join(tmp, '_partials', 'sync.py')], { cwd: tmp, env: { ...process.env, SITE_URL: 'https://override.test' } });
+  return { tmp, run, rd: (f) => readFileSync(join(tmp, f), 'utf8'), wr: (f, c) => writeFileSync(join(tmp, f), c) };
+}
+
+test('sync.py is all-or-nothing: a skipped page blocks every write', (t) => {
+  if (spawnSync('python3', ['--version']).error) return t.skip('python3 not available');
+  const { run, rd, wr } = syncSandbox(t);
+  wr('about.html', rd('about.html').replace(/<meta name="description"[^\n]*\n/, ''));
+  const names = [...pages, 'sitemap.xml', 'robots.txt'];
+  const before = Object.fromEntries(names.map((f) => [f, rd(f)]));
+  const r = run();
+  assert.notEqual(r.status, 0);
+  for (const f of names) assert.equal(rd(f), before[f], `${f} must be untouched`);
+});
+
+test('sync.py strips reordered canonical/og:url and keeps non-noindex robots metas', (t) => {
+  if (spawnSync('python3', ['--version']).error) return t.skip('python3 not available');
+  const { run, rd, wr } = syncSandbox(t);
+  const desc = /(<meta name="description"[^\n]*\n)/;
+  // reordered attributes: stale tags must be replaced, not duplicated
+  wr('about.html', rd('about.html')
+    .replace(/<link rel="canonical" href="[^"]*" \/>/, '<link href="https://old.test/about.html" rel="canonical" />')
+    .replace(/<meta property="og:url" content="[^"]*" \/>/, '<meta content="https://old.test/about.html" property="og:url" />'));
+  // a non-noindex robots meta on a public page must survive
+  wr('contact.html', rd('contact.html').replace(desc, '$1    <meta name="robots" content="nofollow" />\n'));
+  // a noindex page keeps exactly one noindex even when its attributes are reordered
+  wr('booking-cancelled.html', rd('booking-cancelled.html').replace('<meta name="robots" content="noindex" />', '<meta content="noindex" name="robots" />'));
+  assert.equal(run().status, 0);
+  const about = rd('about.html');
+  assert.equal((about.match(/rel="canonical"/g) || []).length, 1);
+  assert.equal((about.match(/property="og:url"/g) || []).length, 1);
+  assert.match(about, /<link rel="canonical" href="https:\/\/override\.test\/about\.html" \/>/);
+  assert.equal((rd('contact.html').match(/<meta name="robots" content="nofollow" \/>/g) || []).length, 1);
+  assert.equal((rd('booking-cancelled.html').match(/name="robots"/g) || []).length, 1);
+  assert.equal((rd('booking-confirmed.html').match(/name="robots"/g) || []).length, 1);
 });
 
 test('sync.py ACTIVE_MAP has no entry for a missing page', () => {

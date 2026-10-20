@@ -21,8 +21,8 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent
 PARTIALS = SITE / "_partials"
-NAV_TEMPLATE = (PARTIALS / "nav.html").read_text()
-FOOTER_HTML = (PARTIALS / "footer.html").read_text()
+NAV_TEMPLATE = (PARTIALS / "nav.html").read_text(encoding="utf-8")
+FOOTER_HTML = (PARTIALS / "footer.html").read_text(encoding="utf-8")
 
 # Map filename -> which nav placeholder gets " active"
 # Service pages all highlight the Services dropdown.
@@ -76,10 +76,15 @@ NOINDEX_PAGES = {"booking-confirmed.html", "booking-cancelled.html", "journal-in
 
 ORIGIN_RE = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]+)?")
 DESC_PATTERN = re.compile(r"^([ \t]*)<meta name=\"description\"[^\n]*/>[ \t]*\n", re.M)
-HEAD_TAG_PATTERN = re.compile(
-    r"^[ \t]*(?:<link rel=\"canonical\"|<meta property=\"og:url\"|<meta name=\"robots\")[^\n]*>[ \t]*\n",
-    re.M,
-)
+# Only the tags sync.py itself manages, matched whatever the attribute order.
+# A robots meta is stripped only when it is exactly content="noindex" (and only
+# on NOINDEX_PAGES); any other robots directive is left untouched.
+CANONICAL_PATTERN = re.compile(
+    r"^[ \t]*<link\b(?=[^\n>]*\brel=\"canonical\")[^\n>]*>[ \t]*\n", re.M)
+OG_URL_PATTERN = re.compile(
+    r"^[ \t]*<meta\b(?=[^\n>]*\bproperty=\"og:url\")[^\n>]*>[ \t]*\n", re.M)
+NOINDEX_META_PATTERN = re.compile(
+    r"^[ \t]*<meta\b(?=[^\n>]*\bname=\"robots\")(?=[^\n>]*\bcontent=\"noindex\")[^\n>]*>[ \t]*\n", re.M)
 
 
 def load_site_url():
@@ -87,7 +92,7 @@ def load_site_url():
     raw = os.environ.get("SITE_URL", "").strip()
     if not raw:
         try:
-            raw = str(json.loads((SITE / "site.config.json").read_text())["siteUrl"]).strip()
+            raw = str(json.loads((SITE / "site.config.json").read_text(encoding="utf-8"))["siteUrl"]).strip()
         except (OSError, ValueError, KeyError) as e:
             print(f"  site.config.json unreadable or missing siteUrl: {e}", file=sys.stderr)
             sys.exit(2)
@@ -108,7 +113,9 @@ def sync_head(src, name, site_url):
     if not m:
         return None
     url = html.escape(page_url(site_url, name), quote=True)
-    stripped = HEAD_TAG_PATTERN.sub("", src)
+    stripped = OG_URL_PATTERN.sub("", CANONICAL_PATTERN.sub("", src))
+    if name in NOINDEX_PAGES:
+        stripped = NOINDEX_META_PATTERN.sub("", stripped)
     m = DESC_PATTERN.search(stripped)
     indent = m.group(1)
     lines = [f'{indent}<link rel="canonical" href="{url}" />\n',
@@ -118,26 +125,18 @@ def sync_head(src, name, site_url):
     return stripped[:m.end()] + "".join(lines) + stripped[m.end():]
 
 
-def sync_file(path: Path, site_url: str) -> str:
-    """Returns 'changed', 'no-op', 'skipped' (no nav/footer or description meta found)."""
-    src = path.read_text()
+def render_page(path: Path, site_url: str):
+    """Returns (src, new) where new is the rendered page, or None if a nav/footer/description anchor is missing."""
+    src = path.read_text(encoding="utf-8")
     new_nav = "    " + render_nav(path.name).lstrip()
     new_footer = "    " + FOOTER_HTML.lstrip()
 
-    nav_found = bool(NAV_PATTERN.search(src))
-    footer_found = bool(FOOTER_PATTERN.search(src))
-    if not nav_found or not footer_found:
-        return "skipped"
+    if not NAV_PATTERN.search(src) or not FOOTER_PATTERN.search(src):
+        return src, None
 
     new = NAV_PATTERN.sub(lambda m: new_nav, src, count=1)
     new = FOOTER_PATTERN.sub(lambda m: new_footer, new, count=1)
-    new = sync_head(new, path.name, site_url)
-    if new is None:
-        return "skipped"
-    if new == src:
-        return "no-op"
-    path.write_text(new)
-    return "changed"
+    return src, sync_head(new, path.name, site_url)
 
 
 def write_sitemap(site_url, files):
@@ -152,24 +151,29 @@ def write_sitemap(site_url, files):
 def ensure_robots(site_url):
     path = SITE / "robots.txt"
     line = f"Sitemap: {site_url}/sitemap.xml"
-    lines = [l for l in path.read_text().splitlines() if not l.startswith("Sitemap:")]
+    lines = [l for l in path.read_text(encoding="utf-8").splitlines() if not l.startswith("Sitemap:")]
     path.write_text("\n".join(lines + [line]) + "\n")
 
 
 def main():
     site_url = load_site_url()
     files = sorted(p for p in SITE.glob("*.html") if not p.name.startswith("_"))
+    # All-or-nothing: render every page first, write only if none is skipped.
+    plan = [(p, *render_page(p, site_url)) for p in files]
     counts = {"changed": 0, "no-op": 0, "skipped": 0}
-    for p in files:
-        status = sync_file(p, site_url)
+    for p, src, new in plan:
+        status = "skipped" if new is None else "no-op" if new == src else "changed"
         counts[status] += 1
         marker = {"changed": "✓", "no-op": "·", "skipped": "✗"}[status]
         print(f"  {marker} {p.name}: {status}")
     print()
     print(f"  {counts['changed']} changed · {counts['no-op']} no-op · {counts['skipped']} skipped")
     if counts["skipped"]:
-        print("  (skipped = nav/footer block or description meta not found in expected form)")
+        print("  (skipped = nav/footer block or description meta not found in expected form; nothing was written)")
         sys.exit(1)
+    for p, src, new in plan:
+        if new != src:
+            p.write_text(new, encoding="utf-8")
     write_sitemap(site_url, files)
     ensure_robots(site_url)
 
