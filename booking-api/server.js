@@ -170,7 +170,7 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
   });
 
   // In the Docker image the static website is served from the same container/origin.
-  if (env.STATIC_DIR) app.use(express.static(env.STATIC_DIR, { maxAge: '1h' }));
+  if (env.STATIC_DIR) app.use(express.static(env.STATIC_DIR, { maxAge: '1h', dotfiles: 'deny' }));
 
   const handlers = createHandlers({ db, catalog, calendar, mailer });
   const sweep = (now = Date.now()) => runSweep({ db, handlers, now });
