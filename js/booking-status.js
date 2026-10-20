@@ -9,6 +9,8 @@
   const poll = async () => {
     try {
       const r = await fetch(`${API}/api/bookings/${encodeURIComponent(id)}`)
+      if (r.status === 404) return show("Booking not found", "We couldn't find that booking. Please check the link or contact us.")
+      if (!r.ok) throw new Error("status " + r.status) // transient server error: retry below
       const b = await r.json()
       if (b.status === "paid") {
         const when = new Date(b.start).toLocaleString("en-GB", { timeZone: "Asia/Colombo", dateStyle: "full", timeStyle: "short" })
@@ -16,6 +18,7 @@
       }
       if (b.status === "conflict") return show("Time no longer available", "That time was taken while your payment was processing. We'll contact you to rebook or refund.")
       if (b.status === "failed") return show("Payment failed", "Your payment did not go through. Please try booking again.")
+      if (b.status === "expired") return show("Booking expired", "We didn't receive your payment in time, so the time slot was released. If you were charged, we'll email you shortly or contact us. Otherwise please book again.")
     } catch {}
     if (++tries < 20) setTimeout(poll, 3000)
     else show("Still confirming", "Payment confirmation is taking longer than usual. If you were charged, we'll email you shortly, or contact us.")
