@@ -1,7 +1,7 @@
 // Unit tests for the idempotent createEvent against a fake Calendar client.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEvent } from './calendar.js';
+import { createEvent, freeBusy } from './calendar.js';
 
 const bookingId = '123e4567-e89b-12d3-a456-426614174000';
 const eventId = '123e4567e89b12d3a456426614174000';
@@ -161,4 +161,13 @@ test('an event with no link and no pending request is not polled', async () => {
   const out = await createEvent(args, { cal, sleep: noWait });
   assert.equal(calls.get.length, 0);
   assert.equal(out.meetLink, null);
+});
+
+test('freeBusy carries the request timeout and maps busy blocks', async () => {
+  let seen;
+  const cal = { freebusy: { query: async (req, opts) => { seen = { req, opts }; return { data: { calendars: { 'cal@x': { busy: [{ start: '2026-12-07T04:30:00Z', end: '2026-12-07T05:30:00Z' }] } } } }; } } };
+  const out = await freeBusy('cal@x', 'a', 'b', { cal });
+  assert.equal(seen.opts.timeout, 60000);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].start.toISOString(), '2026-12-07T04:30:00.000Z');
 });

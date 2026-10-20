@@ -1,5 +1,9 @@
 import { google } from 'googleapis';
 
+// Every Calendar request must time out far below the 10-minute job lease in jobs.js, so a hung call fails instead of lingering.
+const REQUEST_TIMEOUT_MS = 60e3;
+const REQUEST_OPTIONS = { timeout: REQUEST_TIMEOUT_MS };
+
 let cal;
 function client() {
   if (!cal) {
@@ -12,17 +16,14 @@ function client() {
   return cal;
 }
 
-export async function freeBusy(calendarId, timeMin, timeMax) {
-  if (process.env.DEV_FAKE_CALENDAR) return []
-  const r = await client().freebusy.query({
+export async function freeBusy(calendarId, timeMin, timeMax, deps = {}) {
+  if (process.env.DEV_FAKE_CALENDAR) return [];
+  const r = await (deps.cal ?? client()).freebusy.query({
     requestBody: { timeMin, timeMax, items: [{ id: calendarId }] },
-  });
+  }, REQUEST_OPTIONS);
   return (r.data.calendars?.[calendarId]?.busy ?? []).map((b) => ({ start: new Date(b.start), end: new Date(b.end) }));
 }
 
-// Every Calendar request must time out far below the 10-minute job lease in jobs.js, so a hung call fails instead of lingering.
-const REQUEST_TIMEOUT_MS = 60e3;
-const REQUEST_OPTIONS = { timeout: REQUEST_TIMEOUT_MS };
 const RATE_LIMIT_REASONS = ['rateLimitExceeded', 'userRateLimitExceeded'];
 
 // gaxios sets status from the HTTP response; code carries system codes (ECONNRESET) or Google's numeric code.
