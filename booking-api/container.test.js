@@ -42,6 +42,43 @@ test('static serving never answers 200 for dotfiles and dot-directories', async 
   }
 });
 
+test('static serving only answers the Dockerfile allowlist, even when STATIC_DIR is a whole repo checkout', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'emm-allow-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = {
+    'index.html': '<h1>home</h1>', 'about.html': 'about', 'favicon.svg': '<svg/>', 'robots.txt': 'x', 'sitemap.xml': '<x/>',
+    'css/styles.min.css': 'a{}', 'js/script.min.js': '1', 'images/logo.png': 'png',
+    'booking-api/google-sa.json': 'FAKE', 'booking-api/server.js': 'FAKE', 'booking-api/bookings.db': 'FAKE',
+    'docs/LAUNCH.md': 'FAKE', '_partials/nav.html': 'FAKE', 'site.config.json': 'FAKE', 'Dockerfile': 'FAKE', 'notes.txt': 'FAKE',
+  };
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(dir, rel, '..'), { recursive: true });
+    writeFileSync(join(dir, rel), body);
+  }
+  mock.method(console, 'warn', () => {});
+  t.after(() => mock.restoreAll());
+  const stubs = makeStubs();
+  const { app } = createApp({
+    db: openDb(':memory:'),
+    catalog: CATALOG,
+    env: { STATIC_DIR: dir, SITE_ORIGIN: 'http://site.test', API_BASE_URL: 'http://api.test' },
+    calendar: stubs.calendar,
+    mailer: stubs.mailer,
+  });
+  const server = app.listen(0);
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  for (const p of ['/', '/index.html', '/about.html', '/favicon.svg', '/robots.txt', '/sitemap.xml', '/css/styles.min.css', '/js/script.min.js', '/images/logo.png']) {
+    assert.equal((await fetch(base + p)).status, 200, p);
+  }
+  for (const p of ['/booking-api/google-sa.json', '/booking-api/server.js', '/booking-api/bookings.db', '/docs/LAUNCH.md', '/_partials/nav.html', '/site.config.json', '/Dockerfile', '/notes.txt', '/%62ooking-api/google-sa.json', '/css/..%2fbooking-api/google-sa.json']) {
+    assert.equal((await fetch(base + p)).status, 404, p);
+  }
+  assert.equal((await fetch(`${base}/api/config`)).status, 200, 'API routes stay mounted ahead of the static layer');
+});
+
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dockerfile = read('Dockerfile');

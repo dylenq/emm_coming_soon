@@ -21,6 +21,15 @@ export function loadCatalog() {
   return JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url))).professionals;
 }
 
+// Paths the static layer may serve: root *.html, /css /js /images, three root files, and / (index).
+const STATIC_ALLOWED = /^\/(?:|[^/]+\.html|(?:css|js|images)\/.+|favicon\.svg|robots\.txt|sitemap\.xml)$/;
+function staticAllowlist(req, res, next) {
+  let p;
+  try { p = decodeURIComponent(req.path); } catch { return res.sendStatus(404); }
+  if (p.includes('\\') || p.split('/').includes('..') || !STATIC_ALLOWED.test(p)) return res.sendStatus(404);
+  next();
+}
+
 // All server state is created here, so importing this file has no side effects (TEST-01, D-10). Google and SMTP
 // are injected so tests can stub them; onWorkQueued runs after a notify queues post-payment work.
 // Returns the express app and a sweep(now) function that runs whatever queued work is due.
@@ -175,7 +184,11 @@ export function createApp({ db, catalog = loadCatalog(), env = process.env, cale
   });
 
   // In the Docker image the static website is served from the same container/origin.
-  if (env.STATIC_DIR) app.use(express.static(env.STATIC_DIR, { maxAge: '1h', dotfiles: 'deny' }));
+  // Mirrors the Dockerfile allowlist so a dev STATIC_DIR (the repo root) never exposes booking-api/, docs/ or config files.
+  if (env.STATIC_DIR) {
+    app.use(staticAllowlist);
+    app.use(express.static(env.STATIC_DIR, { maxAge: '1h', dotfiles: 'deny' }));
+  }
 
   const handlers = createHandlers({ db, catalog, calendar, mailer });
   const sweep = (now = Date.now()) => runSweep({ db, handlers, now });
