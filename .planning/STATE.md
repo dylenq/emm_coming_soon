@@ -119,6 +119,17 @@ Items acknowledged and deferred at milestone close, most recent first:
 |----------|------|--------|-------------|-----------|
 | *(none)* | | | | |
 
+## Deferred Verification
+
+| Phase | State | Resume |
+|-------|-------|--------|
+| 2 | verification_deferred_human | /gsd:verify-work 2 |
+| 3 | verification_deferred_human | /gsd:verify-work 3 |
+
+- Phase 2 is waiting on client data (doc.lk link, practitioner data) and PayHere sandbox credentials.
+- Phase 3 is waiting on the client rotating the PayHere secret and on a container image check on a machine with Docker.
+- Both are tracked in `docs/CLIENT-ACTIONS.md` and the phase `*-UAT.md` files.
+
 ## Session Continuity
 
 Last session: 2026-10-20T07:40:14.172Z
