@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 5
 current_phase_name: Launch
 status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-10-20T08:40:10.860Z"
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-10-20T08:46:16.167Z"
 last_activity: 2026-10-20
-last_activity_desc: Phase 4 execution started
-state_head: 34564b100774e2dd146414ecf6df86cb0029a0e8
+last_activity_desc: Phase 5 execution started
+state_head: 24d9af8e435b735512e9aa83d3c993b32b329c04
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 14
-  completed_plans: 12
+  completed_plans: 13
   percent: 20
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-18)
 
 **Core value:** A client can book and pay for an online session with a real practitioner and reliably receive a confirmed calendar slot with a Meet link — or, for an in-person visit, get sent to the right doc.lk page.
-**Current focus:** Phase 4 — Content, Cleanup & SEO
+**Current focus:** Phase 5 — Launch
 
 ## Current Position
 
-Phase: 5 (Launch) — READY TO EXECUTE
+Phase: 5 (Launch) — EXECUTING
 Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-10-20 — Phase 4 execution started
+Last activity: 2026-10-20 — Phase 5 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -66,6 +66,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 03 P01 | 15min | 3 tasks | 7 files |
 | Phase 03 P02 | 15min | 3 tasks | 8 files |
 | Phase 04 P01 | 15min | 3 tasks | 33 files |
+| Phase 05 P01 | 25 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,7 @@ Recent decisions affecting current work:
 - [Phase 03]: Dockerfile uses explicit COPY allowlist; sitemap.xml COPY deferred to Phase 4
 - [Phase 04]: SITE_URL env wins over site.config.json; invalid origin exits 2 before any write
 - [Phase 04]: Keep handleModalClick + window click binding (booking.js backdrop close depends on it)
+- [Phase 05]: smoke.js --book refuses any non-sandbox checkout action and never submits the PayHere form
 
 ### Pending Todos
 
@@ -137,6 +139,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T08:12:18.988Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-10-20T08:46:16.131Z
+Stopped at: Completed 05-01-PLAN.md
 Resume file: None

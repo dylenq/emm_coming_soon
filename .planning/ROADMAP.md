@@ -115,6 +115,8 @@ Plans:
   3. Against the same deployment, the in-person choice redirects to doc.lk and the contact form delivers a message
 
 **Plans**: TBD
+- [x] 05-01-PLAN.md
+- [ ] 05-02-PLAN.md
 
 ## Progress
 
@@ -124,4 +126,4 @@ Plans:
 | 2. Practitioners & Booking Choice | 5/5 | In Progress | - |
 | 3. Secrets & Container Hardening | 2/2 | In Progress | - |
 | 4. Content, Cleanup & SEO | 2/2 | In Progress | - |
-| 5. Launch | 0/TBD | Not started | - |
+| 5. Launch | 1/2 | In Progress | - |

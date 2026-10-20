@@ -52,7 +52,7 @@
 ### Launch
 
 - [ ] **LAUNCH-01**: A launch checklist covers setting the domain, production env values, PayHere sandbox → live switch, and Google Calendar sharing per practitioner
-- [ ] **LAUNCH-02**: An end-to-end smoke test passes against the deployed container in sandbox mode (online booking through to Meet link, in-person redirect, contact form)
+- [x] **LAUNCH-02**: An end-to-end smoke test passes against the deployed container in sandbox mode (online booking through to Meet link, in-person redirect, contact form)
 
 ## v2 Requirements
 
@@ -103,7 +103,7 @@
 | SEO-02 | Phase 4 | Complete |
 | SEO-03 | Phase 4 | Complete |
 | LAUNCH-01 | Phase 5 | Pending |
-| LAUNCH-02 | Phase 5 | Pending |
+| LAUNCH-02 | Phase 5 | Complete |
 
 **Coverage:**
 - v1 requirements: 25 total
