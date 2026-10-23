@@ -1,4 +1,6 @@
 // Persisted post-payment work (calendar event, emails, admin alerts), retried by a sweep with backoff.
+import { jitsiLink, videoProvider } from './video.js';
+
 export const MAX_ATTEMPTS = 6;
 // Waits after failed attempt 1..5; with an immediate first try that is attempts at 0, 1, 6, 16, 31 and 61 minutes.
 const DELAYS_MS = [60e3, 5 * 60e3, 10 * 60e3, 15 * 60e3, 30 * 60e3];
@@ -38,7 +40,7 @@ function alertIfIncomplete(db, bookingId, now) {
   for (const r of db.prepare(`SELECT kind, status FROM jobs WHERE booking_id = ? AND kind IN ('calendar_event','confirmation_email')`).all(bookingId)) state[r.kind] = r.status;
   const ev = state.calendar_event, mail = state.confirmation_email;
   if (!ev || !mail || ev === 'pending' || mail === 'pending') return;
-  const noLink = ev === 'done' && !db.prepare('SELECT meet_link FROM bookings WHERE id = ?').get(bookingId)?.meet_link;
+  const noLink = videoProvider() === 'meet' && ev === 'done' && !db.prepare('SELECT meet_link FROM bookings WHERE id = ?').get(bookingId)?.meet_link;
   if (ev === 'gave_up' || mail === 'gave_up' || noLink) enqueue(db, bookingId, 'admin_alert_incomplete', now);
 }
 
@@ -166,20 +168,26 @@ export function createHandlers({ db, catalog, calendar, mailer }) {
       const missing = [];
       if (status('calendar_event') === 'gave_up') missing.push('calendar_event');
       if (status('confirmation_email') === 'gave_up') missing.push('confirmation_email');
-      if (status('calendar_event') === 'done' && !bk.meet_link) missing.push('meet_link');
+      if (videoProvider() === 'meet' && status('calendar_event') === 'done' && !bk.meet_link) missing.push('meet_link');
       if (!missing.length) throw new Error('no incomplete step recorded');
       await mailer.sendAdminAlert({ reason: 'incomplete', booking: describe(bk, pro, type), missing, meetLink: bk.meet_link ?? null });
     },
     async calendar_event(bookingId) {
       const { bk, pro, type } = load(bookingId);
       if (bk.event_id) return; // event state lives in bookings.event_id; also covers a crash between create and mark-done
+      // Jitsi: the link is persisted before Google is called, so retries and a gave_up event step keep the same link.
+      let link = bk.meet_link ?? null;
+      if (videoProvider() === 'jitsi' && !link) {
+        link = jitsiLink(process.env.JITSI_BASE_URL || undefined);
+        db.prepare('UPDATE bookings SET meet_link = ? WHERE id = ?').run(link, bk.id);
+      }
       const ev = await calendar.createEvent({
-        calendarId: pro.calendarId, bookingId: bk.id, start: bk.start, end: bk.end,
+        calendarId: pro.calendarId, bookingId: bk.id, start: bk.start, end: bk.end, videoLink: link ?? undefined,
         summary: `${type.label}: ${bk.name}`,
         description: `Client: ${bk.name}\nEmail: ${bk.email}\nPhone: ${bk.phone}\nNotes: ${bk.notes}`,
       });
       // A missing Meet link is a legal result: stored as NULL, the step still counts as done.
-      db.prepare('UPDATE bookings SET event_id = ?, meet_link = ? WHERE id = ?').run(ev.eventId, ev.meetLink ?? null, bk.id);
+      db.prepare('UPDATE bookings SET event_id = ?, meet_link = ? WHERE id = ?').run(ev.eventId, ev.meetLink ?? link, bk.id);
     },
     async confirmation_email(bookingId) {
       const { bk, pro, type } = load(bookingId);

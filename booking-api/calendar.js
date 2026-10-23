@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { videoProvider } from './video.js';
 
 // Every Calendar request must time out far below the 10-minute job lease in jobs.js, so a hung call fails instead of lingering.
 const REQUEST_TIMEOUT_MS = 60e3;
@@ -59,8 +60,9 @@ const isPendingMeet = (data) => {
 const MEET_POLLS = 3;
 const MEET_POLL_MS = 1500;
 
-export async function createEvent({ calendarId, summary, description, start, end, bookingId }, deps = {}) {
-  if (process.env.DEV_FAKE_CALENDAR) return { eventId: 'dev-' + bookingId, meetLink: 'https://meet.google.com/dev-fake' };
+export async function createEvent({ calendarId, summary, description, start, end, bookingId, videoLink }, deps = {}) {
+  const jitsi = videoProvider() === 'jitsi';
+  if (process.env.DEV_FAKE_CALENDAR) return { eventId: 'dev-' + bookingId, meetLink: jitsi ? videoLink : 'https://meet.google.com/dev-fake' };
   const cal = deps.cal ?? client();
   const eventId = bookingId.replaceAll('-', '');
   const body = { id: eventId, summary, description, start: { dateTime: start }, end: { dateTime: end } };
@@ -71,6 +73,18 @@ export async function createEvent({ calendarId, summary, description, start, end
     if (got?.data?.status === 'cancelled') throw new Error('Calendar event for this booking exists but is cancelled');
     return got;
   };
+  if (jitsi) {
+    // Free gmail.com calendars cannot create Meet, so the link is made by us and written into a plain event.
+    const plain = { ...body, location: videoLink, description: `${description}\nJoin: ${videoLink}` };
+    let jr;
+    try {
+      jr = await cal.events.insert({ calendarId, requestBody: plain }, REQUEST_OPTIONS);
+    } catch (e) {
+      if (httpStatus(e) === 409) jr = await existing();
+      else throw e;
+    }
+    return { eventId: jr.data.id, meetLink: videoLink };
+  }
   let r;
   try {
     r = await cal.events.insert({

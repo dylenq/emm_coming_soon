@@ -198,7 +198,7 @@ test('entry module: node server.js opens DB_PATH, resumes queued work on boot, l
   await until(listening, 15000, () => stderr);
   await until(() => done('boot1'), 15000, () => stderr); // the boot sweep resumed the seeded work (D-01)
   const boot = await (await fetch(base + '/api/bookings/boot1')).json();
-  assert.equal(boot.meetLink, 'https://meet.google.com/dev-fake');
+  assert.match(boot.meetLink, /^https:\/\/meet\.jit\.si\/EMM-[A-Z2-7]{20}$/);
 
   const res = await fetch(base + '/api/payhere/notify', {
     method: 'POST',
@@ -428,7 +428,7 @@ test('late payment through the notify route -> conflict -> sweep sends the clien
   assert.equal(stubs.calls.sendAdminAlert.length, 1);
 });
 
-test('calendar outage through the notify route -> link-less confirmation and one admin alert after retries', async (t) => {
+test('calendar outage through the notify route -> confirmation still carries the Jitsi link and one admin alert after retries', async (t) => {
   const { db, sweep, stubs, notify } = await start(t);
   t.mock.method(console, 'error', () => {});
   stubs.failures.createEvent = Infinity;
@@ -439,7 +439,7 @@ test('calendar outage through the notify route -> link-less confirmation and one
   for (let m = 0; m <= 180; m += 1) await sweep(base + m * 60e3);
   assert.equal(stubs.calls.createEvent.length, 6);
   assert.equal(stubs.calls.sendConfirmation.length, 1);
-  assert.equal(stubs.calls.sendConfirmation[0].meetLink, null);
+  assert.match(stubs.calls.sendConfirmation[0].meetLink, /^https:\/\/meet\.jit\.si\/EMM-[A-Z2-7]{20}$/);
   assert.equal(stubs.calls.sendAdminAlert.length, 1);
   assert.equal(stubs.calls.sendAdminAlert[0].reason, 'incomplete');
   assert.deepEqual(stubs.calls.sendAdminAlert[0].missing, ['calendar_event']);
