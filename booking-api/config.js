@@ -31,9 +31,12 @@ export function checkEnv(env, deps = {}) {
     if (env[name] && !plainOrigin(env[name])) problem(`${name} must be a plain http(s) origin with no trailing slash or path`);
   }
 
+  if (env.VIDEO_PROVIDER && !['jitsi', 'meet'].includes(env.VIDEO_PROVIDER)) warnings.push("VIDEO_PROVIDER must be 'jitsi' or 'meet'; falling back to jitsi");
+  if (env.JITSI_BASE_URL && !env.JITSI_BASE_URL.startsWith('https://')) warnings.push('JITSI_BASE_URL should start with https://');
+
   if (fakeCalendar) {
     if (production) errors.push('DEV_FAKE_CALENDAR must not be set in production');
-    else warnings.push('DEV_FAKE_CALENDAR is on: no real calendar events or Meet links');
+    else warnings.push('DEV_FAKE_CALENDAR is on: no real calendar events or video links');
   }
   if (production || !fakeCalendar) {
     const key = env.GOOGLE_SERVICE_ACCOUNT_JSON;

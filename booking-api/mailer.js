@@ -25,7 +25,7 @@ export function confirmationMail({ to, name, proName, label, startIso, meetLink 
     from: env.MAIL_FROM, to,
     subject: `Your EMM session is confirmed: ${when}`,
     text: `Hi ${name},\n\nYour ${label} with ${proName} is confirmed for ${when} (Sri Lanka time).\n` +
-      (meetLink ? `Join online: ${meetLink}\n` : 'EMM will send you your Google Meet link separately.\n') +
+      (meetLink ? `Join your video session: ${meetLink}\nJust open it at your session time; your practitioner will let you in.\n` : 'EMM will send you your video link separately.\n') +
       `\nNeed to reschedule? Please give at least 24 hours' notice.\n\nEMM`,
   };
 }
@@ -43,12 +43,12 @@ export function conflictMail({ to, name, proName, label, startIso }, env = proce
 }
 
 const MISSING_TEXT = {
-  calendar_event: () => 'The Google Calendar event and Meet link were not created after repeated attempts.\n' +
-    'Create the event by hand and send the Meet link to the client.',
+  calendar_event: () => 'The Google Calendar event and video link were not created after repeated attempts.\n' +
+    'Create the event by hand and send a video link to the client.',
   confirmation_email: (meetLink) => 'The confirmation email was not sent after repeated attempts.\n' +
-    'Send it to the client by hand.' + (meetLink ? `\nMeet link: ${meetLink}` : ''),
-  meet_link: () => 'The calendar event was created but Google did not return a Meet link.\n' +
-    "The client's confirmation says EMM will send the link separately. Add a Meet link to the event, or send another video link, to the client by hand.",
+    'Send it to the client by hand.' + (meetLink ? `\nVideo link: ${meetLink}` : ''),
+  meet_link: () => 'The calendar event was created but no video link was returned.\n' +
+    "The client's confirmation says EMM will send the link separately. Add a video link to the event, or send one to the client by hand.",
 };
 
 export function adminAlertMail({ reason, booking, missing = [], meetLink = null }, env = process.env) {
