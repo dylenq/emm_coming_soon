@@ -11,7 +11,8 @@ const cargs = { to: booking.email, name: 'Ana Evil', proName: booking.proName, l
 
 test('confirmation with a Meet link includes the link', () => {
   const m = confirmationMail({ ...cargs, meetLink: 'https://meet.example/x' }, env);
-  assert.ok(m.text.includes('Join online: https://meet.example/x'));
+  assert.ok(m.text.includes('Join your video session: https://meet.example/x'));
+  assert.ok(m.text.includes('open it at your session time; your practitioner will let you in'));
   assert.ok(m.subject.includes('confirmed'));
   assert.equal(m.to, 'ana@x.lk');
   assert.equal(m.from, 'EMM <b@x.lk>');
@@ -19,7 +20,8 @@ test('confirmation with a Meet link includes the link', () => {
 
 test('confirmation without a Meet link names no link and says EMM will send it separately', () => {
   const m = confirmationMail({ ...cargs, meetLink: null }, env);
-  assert.ok(!m.text.includes('Join online'));
+  assert.ok(!m.text.includes('Join your video session'));
+  assert.ok(m.text.includes('video link') && !m.text.includes('Google Meet'));
   assert.ok(!m.text.includes('http'));
   assert.match(m.text, /separately/);
 });
@@ -43,6 +45,7 @@ test('admin alert for an incomplete booking goes to CONTACT_TO with the D-07 fie
 test('admin alert names the Meet link when only the confirmation is missing', () => {
   const m = adminAlertMail({ reason: 'incomplete', booking, missing: ['confirmation_email'], meetLink: 'https://meet.example/z' }, env);
   assert.ok(m.text.includes('https://meet.example/z'));
+  assert.ok(!m.text.includes('Meet'));
 });
 
 test('admin alert for a conflict says rebook or refund by hand', () => {
@@ -86,10 +89,10 @@ test('sendConfirmation rejects instead of skipping when SMTP_URL is unset', asyn
 test('admin alert for an event created without a Meet link tells the owner to send it by hand (D-13)', () => {
   const m = adminAlertMail({ reason: 'incomplete', booking, missing: ['meet_link'], meetLink: null }, env);
   assert.equal(m.to, 'owner@x.lk');
-  for (const w of ['did not return a Meet link', 'by hand', booking.id, booking.email]) assert.ok(m.text.includes(w), w);
+  for (const w of ['no video link was returned', 'by hand', booking.id, booking.email]) assert.ok(m.text.includes(w), w);
   assert.ok(!m.text.includes('were not created') && !m.text.includes('confirmation email was not sent'));
   const both = adminAlertMail({ reason: 'incomplete', booking, missing: ['confirmation_email', 'meet_link'] }, env);
-  assert.ok(both.text.includes('confirmation email was not sent') && both.text.includes('did not return a Meet link'));
+  assert.ok(both.text.includes('confirmation email was not sent') && both.text.includes('no video link was returned'));
 });
 
 test('SMTP timeouts are added only where the operator has not set them, and nodemailer reads them (D-03)', () => {

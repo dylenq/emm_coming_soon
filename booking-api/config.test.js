@@ -57,7 +57,7 @@ test('dev: everything missing is only warnings', () => {
 test('dev with the fake calendar: no key requirement, one fake-calendar warning', () => {
   const { errors, warnings } = checkEnv({ ...PROD, NODE_ENV: undefined, DEV_FAKE_CALENDAR: '1', GOOGLE_SERVICE_ACCOUNT_JSON: undefined }, { accessSync: OK, statSync: FILE });
   assert.deepEqual(errors, []);
-  assert.deepEqual(warnings, ['DEV_FAKE_CALENDAR is on: no real calendar events or Meet links']);
+  assert.deepEqual(warnings, ['DEV_FAKE_CALENDAR is on: no real calendar events or video links']);
 });
 
 test('production: an unreadable key file is an error without the path or the thrown text', () => {
@@ -96,4 +96,18 @@ test('no message contains a value from the env', () => {
   const env = { ...PROD, PAYHERE_MERCHANT_SECRET: 'merchant-canary', DEV_FAKE_CALENDAR: 'fake-canary', SITE_ORIGIN: 'https://site.test/bad-canary' };
   const all = JSON.stringify(checkEnv(env, { accessSync: () => { throw new Error('boom-canary'); }, statSync: FILE }));
   for (const c of ['smtp-canary', 'key-canary', 'merchant-canary', 'fake-canary', 'bad-canary', 'boom-canary']) assert.ok(!all.includes(c), c);
+});
+
+test('VIDEO_PROVIDER and JITSI_BASE_URL: bad values warn without echoing them, valid or unset add nothing', () => {
+  for (const ok of [{}, { VIDEO_PROVIDER: 'jitsi' }, { VIDEO_PROVIDER: 'meet' }, { JITSI_BASE_URL: 'https://jitsi.site.test' }]) {
+    assert.deepEqual(check(ok), { errors: [], warnings: [] });
+  }
+  const badProvider = check({ VIDEO_PROVIDER: 'zoom-canary' });
+  assert.deepEqual(badProvider.errors, []);
+  assert.equal(badProvider.warnings.length, 1);
+  assert.ok(badProvider.warnings[0].includes('VIDEO_PROVIDER') && !badProvider.warnings[0].includes('zoom-canary'));
+  const badBase = check({ JITSI_BASE_URL: 'http://jitsi-canary.test' });
+  assert.deepEqual(badBase.errors, []);
+  assert.equal(badBase.warnings.length, 1);
+  assert.ok(badBase.warnings[0].includes('JITSI_BASE_URL') && !badBase.warnings[0].includes('canary'));
 });
