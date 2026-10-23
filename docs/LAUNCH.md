@@ -82,7 +82,8 @@ Repeat for every online-bookable practitioner.
   Check: the exit code is 0 and no line starts with `FAIL`. Each check prints one `PASS`, `SKIP` or `FAIL` line, and the run ends with a summary line `N passed, M failed`. A `SKIP` (doc.lk shows it until a practitioner has a link) is not a failure; it is counted in `N passed`. `WARN` and `NOTE` lines (printed with `--book` and `--send-contact`) are informational.
 - [ ] Optional `--book`: books the first open slot and checks the PayHere sandbox checkout form. Sandbox only: it reads `GET /api/config` first and refuses, with no booking created, unless the payments mode is `sandbox` (it also refuses any non-sandbox checkout URL). Against a sandbox server it leaves a pending booking that holds the slot for 10 minutes.
 - [ ] Optional `--send-contact`: posts a message marked "[SMOKE TEST - please ignore]". Delivery is a manual inbox check at `CONTACT_TO`.
-- [ ] Manual: complete a sandbox payment in a browser through to the Meet link and the confirmation email.
+- [ ] Manual: complete a sandbox payment in a browser through to the Jitsi video link (a `https://meet.jit.si/EMM-...` link) in the confirmation email and in the calendar event location.
+  Practitioner note: at session time, open the link from the calendar event, sign in on meet.jit.si with a Google account to start the call, then admit the client.
 - [ ] Manual: choosing the in-person option redirects to the practitioner's doc.lk page.
 - [ ] Manual: a contact form message arrives in the inbox.
 

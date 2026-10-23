@@ -16,11 +16,17 @@ last_mapped_at: 2026-10-20
   - Mode is exposed (non-secret) by `GET /api/config` as `{ payments: 'off' | 'sandbox' | 'live' }`; `booking-api/smoke.js` uses it to refuse `--book` against anything but sandbox.
 
 **Scheduling / Calendar:**
-- Google Calendar API v3 - free/busy lookups and event creation (Google Meet link attempt, falls back to plain event)
+- Google Calendar API v3 - free/busy lookups and event creation (plain event with the Jitsi link in location and description; Google Meet only when `VIDEO_PROVIDER=meet`)
   - SDK/Client: `googleapis` in `booking-api/calendar.js`
   - Auth: service account key file at `GOOGLE_SERVICE_ACCOUNT_JSON` (`/run/secrets/google-sa.json`), scope `https://www.googleapis.com/auth/calendar`. Production startup (`booking-api/config.js`) requires it to be a readable regular file.
   - Per-professional calendar IDs in `booking-api/catalog.json`; online bookability decided by `booking-api/practitioners.js` (`isOnlineBookable`); in-person links may only point at host `doc.lk`
   - Dev bypass: `DEV_FAKE_CALENDAR` (refused in production)
+
+**Video provider:**
+- `VIDEO_PROVIDER` = `jitsi` (default) | `meet`; optional `JITSI_BASE_URL` (https, for self-hosting; default `https://meet.jit.si`). Implementation: `booking-api/video.js`.
+- Jitsi: the `calendar_event` job generates `https://meet.jit.si/EMM-<20 base32>` (100 bits from `crypto.randomBytes`) and persists it to `bookings.meet_link` before calling Google, so retries reuse it and a confirmation sent after the event step gave up still carries it. No missing-link admin alert in this mode.
+- Meet is off by default because free gmail.com calendars cannot create Meet (`allowedConferenceSolutionTypes` is empty); it needs a Google Workspace calendar.
+- Column name `meet_link` is unchanged (no schema change).
 
 **Email:**
 - SMTP (e.g. Gmail app password) via `nodemailer` in `booking-api/mailer.js`

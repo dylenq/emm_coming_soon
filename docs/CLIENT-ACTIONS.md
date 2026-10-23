@@ -24,3 +24,8 @@ Open items that need a person, not code. [LAUNCH.md](LAUNCH.md) is the launch-da
 - [ ] **Make the key file readable by uid 1000 on the host.** `booking-api/google-sa.json` is bind-mounted read-only. If it is chmod 600 and owned by another uid, the production readability check exits 1. On the host only: `chown 1000 booking-api/google-sa.json` or `chmod 644 booking-api/google-sa.json`.
 - [ ] **Set the production domain** (part of the Phase 5 launch checklist). Edit `siteUrl` in `site.config.json` (or export `SITE_URL` for the run), run `python3 _partials/sync.py`, commit the regenerated pages, `sitemap.xml` and `robots.txt`, then rebuild the image.
   Rule: an https origin with no trailing slash and no path; the `SITE_URL` env var wins over the file. Separately update `SITE_ORIGIN` and `API_BASE_URL` in `booking-api/.env`.
+
+## Practitioner: running an online session
+
+- [ ] Each online booking gets its own private video link (`https://meet.jit.si/EMM-...`), shown in the calendar event location and sent to the client by email.
+  At session time, open the link from the calendar event, sign in on meet.jit.si with a Google account to start the call, then admit the client when they arrive.
