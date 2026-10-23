@@ -9,6 +9,10 @@ import { openDb } from './db.js';
 import { MAX_ATTEMPTS, retryDelay, enqueue, enqueuePostPayment, runSweep, startSweep, createHandlers } from './jobs.js';
 import { CATALOG, addBooking, makeStubs } from './testkit.js';
 
+// Existing tests assert the Meet-era behaviour; the Jitsi tests below switch the provider per test.
+process.env.VIDEO_PROVIDER = 'meet';
+const jitsi = (t) => { process.env.VIDEO_PROVIDER = 'jitsi'; t.after(() => { process.env.VIDEO_PROVIDER = 'meet'; }); };
+
 const T0 = Date.UTC(2026, 11, 1);
 const MIN = 60e3;
 const DAY = 24 * 60 * MIN;
@@ -423,3 +427,47 @@ for (const [name, method, pattern] of [
     assert.equal(stubs.calls.sendConfirmation.length, 1);
   });
 }
+
+test('jitsi: link is persisted before createEvent, passed as videoLink, and never raises a missing-link alert', async (t) => {
+  jitsi(t);
+  const { db, stubs, sweep } = setup();
+  let seenInDb;
+  const orig = stubs.calendar.createEvent;
+  stubs.calendar.createEvent = async (arg) => {
+    seenInDb = db.prepare('SELECT meet_link FROM bookings WHERE id = ?').get('b1').meet_link;
+    return orig(arg);
+  };
+  stubs.noMeetLink = true;
+  queue(db);
+  await drain(sweep);
+  const link = stubs.calls.createEvent[0].videoLink;
+  assert.match(link, /^https:\/\/meet\.jit\.si\/EMM-[A-Z2-7]{20}$/);
+  assert.equal(seenInDb, link);
+  assert.equal(db.prepare('SELECT meet_link FROM bookings WHERE id = ?').get('b1').meet_link, link);
+  assert.equal(stubs.calls.sendConfirmation[0].meetLink, link);
+  assert.equal(stubs.calls.sendAdminAlert.length, 0);
+});
+
+test('jitsi: a retry after a failed createEvent reuses the same link', async (t) => {
+  quiet(t);
+  jitsi(t);
+  const { db, stubs, sweep } = setup();
+  stubs.failures.createEvent = 1;
+  queue(db);
+  await drain(sweep);
+  assert.equal(stubs.calls.createEvent.length, 2);
+  assert.equal(stubs.calls.createEvent[0].videoLink, stubs.calls.createEvent[1].videoLink);
+});
+
+test('jitsi: confirmation after calendar_event gave_up still carries the link', async (t) => {
+  quiet(t);
+  jitsi(t);
+  const { db, stubs, sweep } = setup();
+  stubs.failures.createEvent = Infinity;
+  queue(db);
+  await drain(sweep, 240);
+  assert.equal(jobOf(db, 'b1', 'calendar_event').status, 'gave_up');
+  const link = db.prepare('SELECT meet_link FROM bookings WHERE id = ?').get('b1').meet_link;
+  assert.match(link, /^https:\/\/meet\.jit\.si\//);
+  assert.equal(stubs.calls.sendConfirmation[0].meetLink, link);
+});

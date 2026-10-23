@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEvent, freeBusy } from './calendar.js';
 
+// Existing tests assert the Meet path; the Jitsi tests below switch the provider per test.
+process.env.VIDEO_PROVIDER = 'meet';
+const jitsi = (t) => { process.env.VIDEO_PROVIDER = 'jitsi'; t.after(() => { process.env.VIDEO_PROVIDER = 'meet'; }); };
+
 const bookingId = '123e4567-e89b-12d3-a456-426614174000';
 const eventId = '123e4567e89b12d3a456426614174000';
 const args = { calendarId: 'cal@x', summary: 'S', description: 'D', start: '2026-12-07T04:30:00+05:30', end: '2026-12-07T05:30:00+05:30', bookingId };
@@ -170,4 +174,36 @@ test('freeBusy carries the request timeout and maps busy blocks', async () => {
   assert.equal(seen.opts.timeout, 60000);
   assert.equal(out.length, 1);
   assert.equal(out[0].start.toISOString(), '2026-12-07T04:30:00.000Z');
+});
+
+const videoLink = 'https://meet.jit.si/EMM-ABCDEFGHIJKLMNOPQRST';
+
+test('jitsi: plain event with location and Join line, no conferenceData, meetLink is the video link', async (t) => {
+  jitsi(t);
+  const { cal, calls } = fake({ inserts: [ok({ id: eventId })] });
+  const out = await createEvent({ ...args, videoLink }, { cal });
+  assert.equal(calls.insert.length, 1);
+  const req = calls.insert[0].req;
+  assert.equal(req.conferenceDataVersion, undefined);
+  assert.equal(req.requestBody.conferenceData, undefined);
+  assert.equal(req.requestBody.location, videoLink);
+  assert.ok(req.requestBody.description.includes('Join: ' + videoLink));
+  assert.deepEqual(out, { eventId, meetLink: videoLink });
+});
+
+test('jitsi: a 409 resolves through events.get and a cancelled event still fails', async (t) => {
+  jitsi(t);
+  const a = fake({ inserts: [rej({ status: 409 })], gets: [ok({ id: eventId })] });
+  assert.deepEqual(await createEvent({ ...args, videoLink }, { cal: a.cal }), { eventId, meetLink: videoLink });
+  const b = fake({ inserts: [rej({ status: 409 })], gets: [ok({ id: eventId, status: 'cancelled' })] });
+  await assert.rejects(createEvent({ ...args, videoLink }, { cal: b.cal }), /cancelled/);
+});
+
+test('jitsi: DEV_FAKE_CALENDAR returns the passed video link', async (t) => {
+  jitsi(t);
+  const prev = process.env.DEV_FAKE_CALENDAR;
+  process.env.DEV_FAKE_CALENDAR = '1';
+  t.after(() => { if (prev === undefined) delete process.env.DEV_FAKE_CALENDAR; else process.env.DEV_FAKE_CALENDAR = prev; });
+  const out = await createEvent({ ...args, videoLink }, {});
+  assert.deepEqual(out, { eventId: 'dev-' + bookingId, meetLink: videoLink });
 });
