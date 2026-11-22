@@ -4,6 +4,8 @@
 const mobileMenu = document.getElementById("mobile-menu")
 const navMenu = document.getElementById("nav-menu")
 const modal = document.getElementById("booking-modal")
+// Matches the hamburger breakpoint in css/styles.css ("Calm refresh" block)
+const MOBILE_NAV_MAX = 1100
 
 // Initialize when DOM is loaded
 document.addEventListener("DOMContentLoaded", () => {
@@ -148,16 +150,7 @@ function closeMobileMenu() {
 function handleNavbarScroll() {
   const navbar = document.querySelector(".navbar")
   if (!navbar) return
-
-  if (window.scrollY > 50) {
-    navbar.style.background = "rgba(255, 255, 255, 0.95)"
-    navbar.style.backdropFilter = "blur(20px)"
-    navbar.style.borderBottom = "1px solid var(--primary-200)"
-  } else {
-    navbar.style.background = "rgba(255, 255, 255, 0.95)"
-    navbar.style.backdropFilter = "blur(20px)"
-    navbar.style.borderBottom = "1px solid var(--primary-100)"
-  }
+  navbar.classList.toggle("scrolled", window.scrollY > 8)
 }
 
 // Smooth Scrolling
@@ -179,7 +172,7 @@ function setupDropdownNavigation() {
     toggle.parentNode.replaceChild(newToggle, toggle)
     
     // Handle mobile dropdown toggle
-    if (window.innerWidth <= 768) {
+    if (window.innerWidth <= MOBILE_NAV_MAX) {
       // Use capture phase to prevent other event listeners from running
       newToggle.addEventListener("click", (e) => {
         e.preventDefault()
@@ -216,7 +209,7 @@ function setupDropdownNavigation() {
     // Close dropdown when clicking outside
     document.addEventListener("click", (e) => {
       if (!dropdown.contains(e.target)) {
-        if (window.innerWidth <= 768) {
+        if (window.innerWidth <= MOBILE_NAV_MAX) {
           menu.style.display = "none"
           dropdown.classList.remove("active")
         }
@@ -534,26 +527,34 @@ function showPage(page) {
 
 // Dummy functions to resolve the "no-undef" errors
 function setupAnimations() {
-  // Add scroll-triggered animations
-  const observerOptions = {
-    threshold: 0.1,
-    rootMargin: "0px 0px -50px 0px",
-  }
+  // Scroll reveal: CSS owns the motion (.reveal / .is-visible); skip it when
+  // the visitor prefers reduced motion or the browser lacks IntersectionObserver.
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  if (reduce || !("IntersectionObserver" in window)) return
 
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.style.opacity = "1"
-        entry.target.style.transform = "translateY(0)"
-      }
-    })
-  }, observerOptions)
+  const targets = document.querySelectorAll(
+    ".section-header, .service-preview-card, .feature-card, .about-card, .value-card, " +
+      ".package-card, .professional-card, .service-card, .stat-card, .target-item, " +
+      ".benefit-item, .faq-item, .cta-content",
+  )
 
-  // Observe elements for animation
-  document.querySelectorAll(".service-card, .feature-card, .about-card").forEach((el) => {
-    el.style.opacity = "0"
-    el.style.transform = "translateY(20px)"
-    el.style.transition = "opacity 0.6s ease, transform 0.6s ease"
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible")
+          observer.unobserve(entry.target)
+        }
+      })
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
+  )
+
+  targets.forEach((el) => {
+    // Stagger siblings in the same grid so rows cascade in
+    const index = Array.prototype.indexOf.call(el.parentElement.children, el)
+    el.style.setProperty("--reveal-delay", `${Math.min(index, 5) * 70}ms`)
+    el.classList.add("reveal")
     observer.observe(el)
   })
 }
