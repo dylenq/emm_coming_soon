@@ -116,7 +116,7 @@ function scrollToAnchor(targetId) {
 
     // Add highlight effect
     targetElement.style.transition = "box-shadow 0.3s ease"
-    targetElement.style.boxShadow = "0 0 20px rgba(14, 165, 233, 0.3)"
+    targetElement.style.boxShadow = "0 0 0 3px rgba(128, 128, 128, 0.35)"
 
     setTimeout(() => {
       targetElement.style.boxShadow = ""
@@ -525,38 +525,9 @@ function showPage(page) {
   }
 }
 
-// Dummy functions to resolve the "no-undef" errors
 function setupAnimations() {
-  // Scroll reveal: CSS owns the motion (.reveal / .is-visible); skip it when
-  // the visitor prefers reduced motion or the browser lacks IntersectionObserver.
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  if (reduce || !("IntersectionObserver" in window)) return
-
-  const targets = document.querySelectorAll(
-    ".section-header, .service-preview-card, .feature-card, .about-card, .value-card, " +
-      ".package-card, .professional-card, .service-card, .stat-card, .target-item, " +
-      ".benefit-item, .faq-item, .cta-content",
-  )
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible")
-          observer.unobserve(entry.target)
-        }
-      })
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
-  )
-
-  targets.forEach((el) => {
-    // Stagger siblings in the same grid so rows cascade in
-    const index = Array.prototype.indexOf.call(el.parentElement.children, el)
-    el.style.setProperty("--reveal-delay", `${Math.min(index, 5) * 70}ms`)
-    el.classList.add("reveal")
-    observer.observe(el)
-  })
+  // Motion lives in CSS: the hero enters once on load, cards answer hover.
+  // No scroll-triggered fade-ins (tasteskill: content never waits on scroll).
 }
 
 function setupAccessibility() {
