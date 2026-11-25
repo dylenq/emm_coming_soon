@@ -627,3 +627,26 @@ window.addEventListener("popstate", () => {
     scrollToAnchor(window.location.hash.substring(1))
   }
 })
+
+// Page transitions: remember where a link was clicked so the next page can
+// zoom out of that point (CSS in the "Page transitions" block; the inline
+// head script reads it on arrival).
+document.addEventListener(
+  "click",
+  (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const link = e.target.closest("a[href]")
+    if (!link || link.target === "_blank" || link.hasAttribute("download")) return
+    const url = new URL(link.href, location.href)
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) return
+    const r = link.getBoundingClientRect()
+    const x = ((r.left + r.width / 2) / innerWidth) * 100
+    const y = ((r.top + r.height / 2) / innerHeight) * 100
+    document.documentElement.style.setProperty("--vt-x", `${x}%`)
+    document.documentElement.style.setProperty("--vt-y", `${y}%`)
+    try {
+      sessionStorage.setItem("emm-vt", JSON.stringify({ x, y, t: Date.now() }))
+    } catch {}
+  },
+  true,
+)
