@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 Phase: 5 (Launch) — EXECUTING
 Plan: 2 of 2
 Status: Phase complete — ready for verification
-Last activity: 2026-11-25 - Completed quick task 261125-mot: 10 motion rules + lighter dark mode
+Last activity: 2026-11-25 - Completed quick task 261125-pzt: Zoom page transitions from the clicked link
 
 Progress: [██░░░░░░░░] 20%
 
@@ -126,6 +126,7 @@ None yet.
 | 261123-0ce | Site-wide UI/UX refresh from inspo references | 2026-11-22 | 0033817 | [261123-0ce-site-wide-ui-ux-refresh-from-inspo-refer](./quick/261123-0ce-site-wide-ui-ux-refresh-from-inspo-refer/) |
 | 261123-m0n | Monochrome redesign (taste skill + inspo) | 2026-11-23 | 59f3770 | [261123-m0n](./quick/261123-m0n-monochrome-redesign-taste-inspo/) |
 | 261125-mot | 10 motion rules + lighter dark mode | 2026-11-25 | 0ea9cd4 | [261125-mot](./quick/261125-mot-motion-rules-lighter-dark-mode/) |
+| 261125-pzt | Zoom page transitions from the clicked link | 2026-11-25 | b2526eb | [261125-pzt](./quick/261125-pzt-page-zoom-transitions/) |
 
 ## Deferred Items
 
