@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 Phase: 5 (Launch) — EXECUTING
 Plan: 2 of 2
 Status: Phase complete — ready for verification
-Last activity: 2026-11-25 - Completed quick task 261125-pzt: Zoom page transitions from the clicked link
+Last activity: 2026-11-25 - Completed quick task 261125-jnk: Animation smoothness pass
 
 Progress: [██░░░░░░░░] 20%
 
@@ -127,6 +127,7 @@ None yet.
 | 261123-m0n | Monochrome redesign (taste skill + inspo) | 2026-11-23 | 59f3770 | [261123-m0n](./quick/261123-m0n-monochrome-redesign-taste-inspo/) |
 | 261125-mot | 10 motion rules + lighter dark mode | 2026-11-25 | 0ea9cd4 | [261125-mot](./quick/261125-mot-motion-rules-lighter-dark-mode/) |
 | 261125-pzt | Zoom page transitions from the clicked link | 2026-11-25 | b2526eb | [261125-pzt](./quick/261125-pzt-page-zoom-transitions/) |
+| 261125-jnk | Animation smoothness pass | 2026-11-25 | 6c152c8 | [261125-jnk](./quick/261125-jnk-animation-smoothness-pass/) |
 
 ## Deferred Items
 
