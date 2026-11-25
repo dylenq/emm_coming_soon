@@ -44,7 +44,7 @@ function setupEventListeners() {
   }
 
   // Navbar scroll effect
-  window.addEventListener("scroll", handleNavbarScroll)
+  window.addEventListener("scroll", handleNavbarScroll, { passive: true })
 
   // Modal events
   window.addEventListener("click", handleModalClick)
@@ -617,8 +617,20 @@ function trackEvent(category, action, label) {
 }
 
 // Handle window resize for dropdown behavior
+// Rebuild only when the layout crosses the mobile breakpoint. Phones fire
+// resize while scrolling (the address bar shows and hides), and rebuilding the
+// nav on each of those caused visible stutter.
+let navWasMobile = window.innerWidth <= MOBILE_NAV_MAX
+let resizeTimer
 window.addEventListener("resize", () => {
-  setupDropdownNavigation()
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    const isMobile = window.innerWidth <= MOBILE_NAV_MAX
+    if (isMobile !== navWasMobile) {
+      navWasMobile = isMobile
+      setupDropdownNavigation()
+    }
+  }, 150)
 })
 
 // Handle browser back/forward buttons for anchor navigation
