@@ -3206,11 +3206,14 @@ a {
   animation-delay: 270ms;
 }
 
+/* Phones: the hero fills the first screen alone (svh = height with the
+   browser bars showing), content centred; it grows if the copy is taller. */
 @media (max-width: 639px) {
   .hero {
-    min-height: auto;
-    padding-top: 4.5rem;
-    padding-bottom: 4rem;
+    min-height: calc(100vh - var(--nav-h));
+    min-height: calc(100svh - var(--nav-h));
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
   }
 }
 
