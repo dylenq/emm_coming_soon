@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 Phase: 5 (Launch) — EXECUTING
 Plan: 2 of 2
 Status: Phase complete — ready for verification
-Last activity: 2026-11-25 - Completed quick task 261125-jnk: Animation smoothness pass
+Last activity: 2026-11-25 - Completed quick task 261125-mhf: Mobile hero fills the first screen
 
 Progress: [██░░░░░░░░] 20%
 
@@ -128,6 +128,7 @@ None yet.
 | 261125-mot | 10 motion rules + lighter dark mode | 2026-11-25 | 0ea9cd4 | [261125-mot](./quick/261125-mot-motion-rules-lighter-dark-mode/) |
 | 261125-pzt | Zoom page transitions from the clicked link | 2026-11-25 | b2526eb | [261125-pzt](./quick/261125-pzt-page-zoom-transitions/) |
 | 261125-jnk | Animation smoothness pass | 2026-11-25 | 6c152c8 | [261125-jnk](./quick/261125-jnk-animation-smoothness-pass/) |
+| 261125-mhf | Mobile hero fills the first screen | 2026-11-25 | 364876c | [261125-mhf](./quick/261125-mhf-mobile-hero-first-screen/) |
 
 ## Deferred Items
 
