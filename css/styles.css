@@ -2857,30 +2857,30 @@ textarea:focus {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0b0b0b;
-    --paper-raised: #141414;
-    --paper-sunk: #101010;
-    --ink: #f2f2f2;
-    --ink-soft: #c8c8c8;
-    --ink-muted: #9b9b9b;
-    --line: #262626;
-    --line-strong: #3d3d3d;
-    --accent: #f2f2f2;
+    --paper: #1b1b1c;
+    --paper-raised: #242426;
+    --paper-sunk: #202021;
+    --ink: #ededed;
+    --ink-soft: #c6c6c6;
+    --ink-muted: #a2a2a2;
+    --line: #333335;
+    --line-strong: #4a4a4c;
+    --accent: #ededed;
     --accent-strong: #ffffff;
-    --accent-soft: #1f1f1f;
-    --accent-wash: #181818;
-    --on-accent: #0b0b0b;
-    --glass: rgba(11, 11, 11, 0.7);
-    --glass-strong: rgba(11, 11, 11, 0.88);
-    --band-bg: #161616;
-    --band-ink: #f2f2f2;
-    --band-ink-soft: #a8a8a8;
-    --footer-bg: #050505;
+    --accent-soft: #2e2e30;
+    --accent-wash: #28282a;
+    --on-accent: #1b1b1c;
+    --glass: rgba(27, 27, 28, 0.72);
+    --glass-strong: rgba(27, 27, 28, 0.9);
+    --band-bg: #2a2a2c;
+    --band-ink: #ededed;
+    --band-ink-soft: #b4b4b4;
+    --footer-bg: #141415;
 
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 8px 20px -12px rgba(0, 0, 0, 0.7);
-    --shadow-lg: 0 18px 40px -22px rgba(0, 0, 0, 0.8);
-    --shadow-xl: 0 28px 60px -28px rgba(0, 0, 0, 0.9);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 8px 20px -12px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 18px 40px -22px rgba(0, 0, 0, 0.65);
+    --shadow-xl: 0 28px 60px -28px rgba(0, 0, 0, 0.75);
   }
 }
 
@@ -3541,6 +3541,259 @@ a {
   .professional-card:hover,
   .service-card:hover,
   .stat-card:hover {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Motion rules — applied 2026-11-25 (quick 261125-mot)
+   1 stagger list rows · 2 dropdowns in 250ms · 3 shorter exits · 4 popovers
+   start at 0.95 · 5 squash & stretch on press · 6 anticipation · 7 follow-
+   through · 8 move in arcs · 9 ease-in-out for on-screen moves · 10 no
+   bounce (no curve overshoots 1).
+   ========================================================================== */
+
+:root {
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1); /* ease-out: things arriving */
+  --ease-exit: cubic-bezier(0.55, 0, 1, 0.45); /* ease-in: things leaving */
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1); /* ease-in-out: things already on screen */
+  --dur-enter: 250ms;
+  --dur-exit: 150ms;
+  --dur-move: 280ms;
+}
+
+/* 8: the hero arrives on a curve, not a straight line */
+@keyframes emm-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-10px, 18px);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-2px, 4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes emm-row {
+  0% {
+    opacity: 0;
+    transform: translate(-6px, 8px);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-1px, 2px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes emm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes emm-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 2, 3, 4: desktop dropdown opens in 250ms from 0.95, closes in 150ms */
+@media screen and (min-width: 1101px) {
+  .dropdown-menu {
+    transform: translateY(-4px) scale(0.95);
+    transition: opacity var(--dur-exit) var(--ease-exit) 0.1s,
+      transform var(--dur-exit) var(--ease-exit) 0.1s,
+      visibility 0s linear calc(var(--dur-exit) + 0.1s);
+  }
+
+  .nav-dropdown:hover .dropdown-menu,
+  .nav-dropdown:focus-within .dropdown-menu {
+    transform: none;
+    transition: opacity var(--dur-enter) var(--ease-enter),
+      transform var(--dur-enter) var(--ease-enter), visibility 0s;
+  }
+
+  /* 1: rows follow the panel in, 30ms apart */
+  .nav-dropdown:hover .dropdown-item,
+  .nav-dropdown:focus-within .dropdown-item {
+    animation: emm-row var(--dur-enter) var(--ease-enter) var(--row-delay, 0ms) both;
+  }
+}
+
+.dropdown-item:nth-child(2) { --row-delay: 30ms; }
+.dropdown-item:nth-child(3) { --row-delay: 60ms; }
+.dropdown-item:nth-child(4) { --row-delay: 90ms; }
+.dropdown-item:nth-child(5) { --row-delay: 120ms; }
+.dropdown-item:nth-child(n + 6) { --row-delay: 150ms; }
+
+/* 9: the chevron turns in place */
+.dropdown-toggle i {
+  transition: transform var(--dur-move) var(--ease-move);
+}
+
+/* Mobile menu: 250ms in, 150ms out; rows stagger on open */
+@media screen and (max-width: 1100px) {
+  .nav-menu {
+    transition: opacity var(--dur-exit) var(--ease-exit),
+      transform var(--dur-exit) var(--ease-exit),
+      visibility 0s linear var(--dur-exit);
+  }
+
+  .nav-menu.active {
+    transition: opacity var(--dur-enter) var(--ease-enter),
+      transform var(--dur-enter) var(--ease-enter), visibility 0s;
+  }
+
+  .nav-menu.active > .nav-link,
+  .nav-menu.active > .nav-dropdown {
+    animation: emm-row 300ms var(--ease-enter) both;
+  }
+
+  .nav-menu.active > :nth-child(2) { animation-delay: 30ms; }
+  .nav-menu.active > :nth-child(3) { animation-delay: 60ms; }
+  .nav-menu.active > :nth-child(4) { animation-delay: 90ms; }
+  .nav-menu.active > :nth-child(5) { animation-delay: 120ms; }
+  .nav-menu.active > :nth-child(6) { animation-delay: 150ms; }
+  .nav-menu.active > :nth-child(n + 7) { animation-delay: 180ms; }
+
+  .nav-dropdown.active .dropdown-item {
+    animation: emm-row var(--dur-enter) var(--ease-enter) var(--row-delay, 0ms) both;
+  }
+}
+
+/* 9: the hamburger bars move in place */
+.bar {
+  transition: transform var(--dur-move) var(--ease-move), opacity var(--dur-exit) var(--ease-move);
+}
+
+/* 4: the booking modal pops from 0.95; the backdrop fades */
+.modal {
+  animation: emm-fade 200ms var(--ease-enter) both;
+}
+
+.modal .modal-content {
+  animation: emm-pop var(--dur-enter) var(--ease-enter) both;
+  transform-origin: 50% 30%;
+}
+
+/* 1: booking choices and time slots stagger in when they render */
+.bk-card,
+.bk-slots button {
+  animation: emm-row var(--dur-enter) var(--ease-enter) both;
+}
+
+.bk-card:nth-child(2),
+.bk-slots button:nth-child(2) { animation-delay: 30ms; }
+.bk-card:nth-child(3),
+.bk-slots button:nth-child(3) { animation-delay: 60ms; }
+.bk-card:nth-child(4),
+.bk-slots button:nth-child(4) { animation-delay: 90ms; }
+.bk-slots button:nth-child(5) { animation-delay: 120ms; }
+.bk-slots button:nth-child(6) { animation-delay: 150ms; }
+.bk-slots button:nth-child(n + 7) { animation-delay: 180ms; }
+
+/* 9: cards lift with ease-in-out (they are already on screen) */
+.service-preview-card,
+.feature-card,
+.about-card,
+.value-card,
+.package-card,
+.professional-card,
+.service-card,
+.stat-card,
+.bk-card {
+  transition: transform var(--dur-move) var(--ease-move), box-shadow var(--dur-move) var(--ease-move),
+    border-color var(--dur-move) var(--ease-move);
+}
+
+/* 7: the icon chip trails the card and settles a beat later */
+.service-preview-card .service-icon,
+.feature-card .feature-icon,
+.about-card .card-icon,
+.value-card .value-icon,
+.service-card .service-icon,
+.stat-card .stat-icon {
+  transition: transform 360ms var(--ease-move) 50ms;
+}
+
+.service-preview-card:hover .service-icon,
+.feature-card:hover .feature-icon,
+.about-card:hover .card-icon,
+.value-card:hover .value-icon,
+.service-card:hover .service-icon,
+.stat-card:hover .stat-icon {
+  transform: translateY(-2px);
+}
+
+/* 5, 6: buttons lift on hover, dip and squash on press, release springlessly */
+.btn {
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), transform var(--dur-move) var(--ease-move);
+}
+
+.btn:active {
+  transform: translateY(1px) scale(1.015, 0.96);
+  transition-duration: 90ms;
+  transition-timing-function: var(--ease-exit);
+}
+
+/* 7: a button's icon follows the button and arrives after it */
+.btn i {
+  display: inline-block;
+  transition: transform 320ms var(--ease-move) 40ms;
+}
+
+.btn:hover i {
+  transform: translateX(2px);
+}
+
+.btn:active i {
+  transform: translateX(0);
+  transition-delay: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-content > *,
+  .dropdown-item,
+  .nav-menu.active > *,
+  .nav-dropdown.active .dropdown-item,
+  .modal,
+  .modal .modal-content,
+  .bk-card,
+  .bk-slots button {
+    animation: none !important;
+  }
+
+  .btn:active,
+  .btn:hover i,
+  .service-preview-card:hover .service-icon,
+  .feature-card:hover .feature-icon,
+  .about-card:hover .card-icon,
+  .value-card:hover .value-icon,
+  .service-card:hover .service-icon,
+  .stat-card:hover .stat-icon {
+    transform: none;
+  }
+
+  .dropdown-menu,
+  .nav-dropdown:hover .dropdown-menu,
+  .nav-dropdown:focus-within .dropdown-menu {
     transform: none;
   }
 }
