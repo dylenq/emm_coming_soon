@@ -178,9 +178,11 @@
     "    density = clamp(density * uOpacity + grain, 0.0, 1.0);",
     "    fragColor = vec4(ink * density, density);",
     "  } else {",
-    "    float alpha = clamp(length(col), 0.0, 1.0);",
-    "    vec3 color = clamp(col, 0.0, 1.0);",
-    "    fragColor = vec4(clamp(color * alpha + grain, 0.0, alpha) * uOpacity, alpha * uOpacity);",
+    "    // Keep the hue and cap the strength, so bright cores stay coloured instead of clipping to white",
+    "    float energy = max(col.r, max(col.g, col.b));",
+    "    vec3 hue = pow(clamp(col / max(energy, 1e-4), 0.0, 1.0), vec3(1.8));",
+    "    float alpha = 0.5 * (1.0 - exp(-1.3 * energy)) * uOpacity;",
+    "    fragColor = vec4(clamp(hue * alpha + grain, 0.0, alpha), alpha);",
     "  }",
     "}",
   ].join("\n")
@@ -190,7 +192,7 @@
   // Per scheme: light mode inks onto paper, dark mode glows onto the dark ground
   var LOOKS = {
     light: { opacity: 1, brightness: 1.35 },
-    dark: { opacity: 0.9, brightness: 1.15 },
+    dark: { opacity: 1, brightness: 1.3 },
   }
   var STATIC_FLOW = 3.2
 

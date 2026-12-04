@@ -4061,7 +4061,7 @@ h2 em {
 @media (prefers-reduced-motion: no-preference) {
   /* Hero h1 stays hidden until setupBlurText splits it; the keyframe
      un-hides it after 2.5s if the script never runs. */
-  .js-motion .hero h1:not(.rb-split) {
+  .js-motion .hero h1:not(.rb-split):not(.rb-done) {
     opacity: 0;
     animation: rb-unhide 1ms 2500ms forwards;
   }

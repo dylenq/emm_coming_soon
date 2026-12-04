@@ -211,7 +211,8 @@ function setupBlurText() {
   const STEP = 60
 
   function split(heading) {
-    if (heading.classList.contains("rb-split")) return []
+    if (heading.classList.contains("rb-split") || heading.classList.contains("rb-done")) return []
+    heading._rbHtml = heading.innerHTML
     const label = heading.textContent.replace(/\s+/g, " ").trim()
     const words = []
     const walk = (node) => {
@@ -244,9 +245,18 @@ function setupBlurText() {
     return words
   }
 
+  // Once the words have landed the heading goes back to its own markup, so
+  // the aria-label never outlives the text it describes.
+  function restore(heading) {
+    if (heading.querySelector(".rb-word")) heading.innerHTML = heading._rbHtml
+    heading.removeAttribute("aria-label")
+    heading.classList.add("rb-done")
+    heading.classList.remove("rb-split", "rb-go")
+  }
+
   function play(heading, words, delay) {
     heading.classList.add("rb-go")
-    words.forEach((w, i) => {
+    const runs = words.map((w, i) =>
       w.animate(
         [
           { opacity: 0, filter: "blur(8px)", transform: "translateY(10px)" },
@@ -254,7 +264,9 @@ function setupBlurText() {
         ],
         { duration: dur, delay: delay + i * STEP, easing: ease, fill: "backwards" }
       )
-    })
+    )
+    const done = () => restore(heading)
+    Promise.all(runs.map((r) => r.finished)).then(done, done)
   }
 
   const whenFontsReady = (fn) => {
@@ -268,7 +280,10 @@ function setupBlurText() {
     mo.observe(root, { attributes: true, attributeFilter: ["class"] })
   }
 
+  // Booking status pages rewrite their h1 while polling: leave it alone
+  const live = document.getElementById("bk-msg")
   document.querySelectorAll(".hero h1, .page-header h1").forEach((h) => {
+    if (live) return
     const words = split(h)
     if (!words.length) return
     const delay = root.classList.contains("vt-arrival") ? 360 : 0
