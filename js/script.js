@@ -17,7 +17,164 @@ document.addEventListener("DOMContentLoaded", () => {
   setupIntersectionObserver()
   setupAnalyticsTracking()
   handleAnchorScrolling()
+  setupLogoLoop()
 })
+
+// Logo loop: continuous rAF marquee for the partner ribbons (behaviour ported
+// from React Bits LogoLoop). Markup is one .partners-list; clones are added
+// here, so without JS or under reduced motion it stays a static scrollable row.
+function setupLogoLoop() {
+  const ribbons = document.querySelectorAll(".partners-ribbon")
+  if (!ribbons.length) return
+
+  const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
+  const SMOOTH_TAU = 0.25 // seconds; easing time constant for hover stop/resume
+  const controllers = []
+
+  ribbons.forEach((ribbon) => {
+    const track = ribbon.querySelector(".partners-track")
+    const inner = ribbon.querySelector(".partners-ribbon-inner")
+    const list = track && track.querySelector(".partners-list")
+    if (!track || !inner || !list) return
+
+    const speed = parseFloat(ribbon.dataset.speed) || 40 // px per second
+    const sign = ribbon.dataset.direction === "right" ? -1 : 1
+    let period = 0
+    let copies = 0
+    let offset = 0
+    let velocity = 0
+    let last = null
+    let raf = 0
+    let hovered = false
+    let focused = false
+    let inView = true
+    let active = false
+    let resizeObserver = null
+    let viewObserver = null
+
+    const clones = () => track.querySelectorAll(".partners-list[aria-hidden]")
+
+    const measure = () => {
+      const width = list.getBoundingClientRect().width
+      if (!(width > 0)) return
+      const needed = Math.max(2, Math.ceil(inner.clientWidth / width) + 2)
+      if (needed === copies && Math.abs(width - period) < 0.5) return
+      clones().forEach((el) => el.remove())
+      for (let i = 1; i < needed; i++) {
+        const copy = list.cloneNode(true)
+        copy.setAttribute("aria-hidden", "true")
+        track.appendChild(copy)
+      }
+      copies = needed
+      // Exact period: distance between the first two list origins
+      const second = track.querySelectorAll(".partners-list")[1]
+      const exact = second
+        ? second.getBoundingClientRect().left - list.getBoundingClientRect().left
+        : width
+      period = exact > 0 ? exact : width
+      offset = ((offset % period) + period) % period
+    }
+
+    const frame = (now) => {
+      raf = 0
+      if (!active || !inView || document.visibilityState !== "visible") return
+      if (last === null) last = now
+      const dt = Math.min((now - last) / 1000, 0.1)
+      last = now
+      const target = hovered || focused ? 0 : speed * sign
+      velocity += (target - velocity) * (1 - Math.exp(-dt / SMOOTH_TAU))
+      if (period > 0) {
+        offset = (((offset + velocity * dt) % period) + period) % period
+        track.style.transform = "translate3d(" + -offset + "px,0,0)"
+      }
+      raf = requestAnimationFrame(frame)
+    }
+
+    const sync = () => {
+      const shouldRun = active && inView && document.visibilityState === "visible"
+      if (shouldRun && !raf) {
+        last = null
+        raf = requestAnimationFrame(frame)
+      } else if (!shouldRun && raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+        last = null
+      }
+    }
+
+    const onEnter = (e) => {
+      if (e.pointerType === "mouse") hovered = true
+    }
+    const onLeave = () => {
+      hovered = false
+    }
+    const onFocusIn = () => {
+      focused = true
+    }
+    const onFocusOut = (e) => {
+      focused = !!(e.relatedTarget && ribbon.contains(e.relatedTarget))
+    }
+
+    const start = () => {
+      if (active) return
+      const images = Array.from(list.querySelectorAll("img"))
+      const pending = images.filter((img) => !img.complete)
+      const begin = () => {
+        if (active || reduceQuery.matches) return
+        active = true
+        measure()
+        if (!(period > 0)) {
+          active = false
+          return
+        }
+        ribbon.classList.add("is-looping")
+        resizeObserver = new ResizeObserver(measure)
+        resizeObserver.observe(inner)
+        resizeObserver.observe(list)
+        viewObserver = new IntersectionObserver((entries) => {
+          inView = entries[entries.length - 1].isIntersecting
+          sync()
+        })
+        viewObserver.observe(ribbon)
+        sync()
+      }
+      pending.forEach((img) => {
+        const done = () => {
+          if (active) measure()
+          else if (!pending.some((p) => !p.complete)) begin()
+        }
+        img.addEventListener("load", done, { once: true })
+        img.addEventListener("error", done, { once: true })
+      })
+      if (!pending.length) begin()
+    }
+
+    const stop = () => {
+      active = false
+      sync()
+      if (resizeObserver) resizeObserver.disconnect()
+      if (viewObserver) viewObserver.disconnect()
+      resizeObserver = viewObserver = null
+      clones().forEach((el) => el.remove())
+      ribbon.classList.remove("is-looping")
+      track.style.transform = ""
+      copies = period = offset = velocity = 0
+    }
+
+    ribbon.addEventListener("pointerenter", onEnter)
+    ribbon.addEventListener("pointerleave", onLeave)
+    ribbon.addEventListener("focusin", onFocusIn)
+    ribbon.addEventListener("focusout", onFocusOut)
+    document.addEventListener("visibilitychange", sync)
+    controllers.push({ start, stop })
+  })
+
+  const apply = () => {
+    controllers.forEach((c) => (reduceQuery.matches ? c.stop() : c.start()))
+  }
+  reduceQuery.addEventListener("change", apply)
+  apply()
+}
 
 // Website Initialization
 function initializeWebsite() {

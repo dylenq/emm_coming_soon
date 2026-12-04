@@ -2673,39 +2673,62 @@ textarea:focus {
 }
 
 .partners-ribbon-inner {
-  overflow: hidden;
   width: 100%;
+  overflow-x: auto;
+}
+
+/* The loop engine (setupLogoLoop) adds .is-looping; without it the single
+   list stays a static, scrollable row (no JS, reduced motion). */
+.partners-ribbon.is-looping .partners-ribbon-inner {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 }
 
 .partners-track {
   display: flex;
-  gap: var(--space-3xl);
   width: max-content;
-  animation: partners-scroll 40s linear infinite;
 }
 
-.partners-ribbon:hover .partners-track {
-  animation-play-state: paused;
+.partners-ribbon.is-looping .partners-track {
+  will-change: transform;
+}
+
+.partners-ribbon.is-looping /* Margin, not flex gap, so one list's width includes its trailing gap and
+   the loop period is exact. */
+.partners-list {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.partners-list li {
+  flex-shrink: 0;
+  margin-right: var(--space-3xl);
 }
 
 .partner-item {
+  display: block;
   height: 60px;
   width: auto;
   object-fit: contain;
-  flex-shrink: 0;
   opacity: 0.8;
-  transition: opacity var(--transition-fast);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
   filter: grayscale(20%);
 }
 
 .partner-item:hover {
   opacity: 1;
   filter: grayscale(0%);
+  transform: scale(1.1);
 }
 
-@keyframes partners-scroll {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) {
+  .partner-item:hover {
+    transform: none;
+  }
 }
 
 /* ── Corporate services: 4 columns, 1 row ── */
@@ -3923,10 +3946,6 @@ a {
 
 .vt-arrival .hero-content > * {
   animation: none;
-}
-
-.partners-track {
-  will-change: transform;
 }
 
 /* These two clip their content (overflow: hidden), which would clip the
