@@ -18,6 +18,10 @@ document.addEventListener("DOMContentLoaded", () => {
   setupAnalyticsTracking()
   handleAnchorScrolling()
   setupLogoLoop()
+  setupBlurText()
+  setupScrollReveal()
+  setupSpotlightCards()
+  setupCountUp()
 })
 
 // Logo loop: continuous rAF marquee for the partner ribbons (behaviour ported
@@ -174,6 +178,254 @@ function setupLogoLoop() {
   }
   reduceQuery.addEventListener("change", apply)
   apply()
+}
+
+// React Bits ports (vanilla): BlurText, AnimatedContent/FadeContent,
+// SpotlightCard and CountUp. Effects attach by selector, so pages need no
+// markup beyond data-countup. Hidden start states live in CSS behind
+// .js-motion + prefers-reduced-motion: no-preference; every function bails
+// out when motion is off, so the page is complete without JS or with
+// reduced motion.
+const RB_CARDS = ".service-preview-card, .feature-card, .about-card, .value-card, .package-card, .professional-card, .service-card"
+
+function motionOK() {
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+}
+
+// Reads a duration token ("250ms" or "0.25s") as milliseconds
+function readMs(name, fallback) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  const n = parseFloat(v)
+  if (isNaN(n)) return fallback
+  return /ms$/.test(v) ? n : /s$/.test(v) ? n * 1000 : n
+}
+
+// BlurText: headings enter word by word (opacity, blur, translateY). Nested
+// elements such as the hero <em> keep their markup; the heading carries the
+// full text in aria-label and the word spans are aria-hidden.
+function setupBlurText() {
+  if (!motionOK()) return
+  const root = document.documentElement
+  const dur = readMs("--dur-enter", 250) * 1.6
+  const ease = getComputedStyle(root).getPropertyValue("--ease-enter").trim() || "ease-out"
+  const STEP = 60
+
+  function split(heading) {
+    if (heading.classList.contains("rb-split")) return []
+    const label = heading.textContent.replace(/\s+/g, " ").trim()
+    const words = []
+    const walk = (node) => {
+      Array.from(node.childNodes).forEach((child) => {
+        if (child.nodeType === 3) {
+          const parts = child.nodeValue.split(/(\s+)/)
+          const frag = document.createDocumentFragment()
+          parts.forEach((part) => {
+            if (!part) return
+            if (/^\s+$/.test(part)) {
+              frag.appendChild(document.createTextNode(" "))
+            } else {
+              const w = document.createElement("span")
+              w.className = "rb-word"
+              w.setAttribute("aria-hidden", "true")
+              w.textContent = part
+              words.push(w)
+              frag.appendChild(w)
+            }
+          })
+          node.replaceChild(frag, child)
+        } else if (child.nodeType === 1) {
+          walk(child)
+        }
+      })
+    }
+    walk(heading)
+    heading.setAttribute("aria-label", label)
+    heading.classList.add("rb-split")
+    return words
+  }
+
+  function play(heading, words, delay) {
+    heading.classList.add("rb-go")
+    words.forEach((w, i) => {
+      w.animate(
+        [
+          { opacity: 0, filter: "blur(8px)", transform: "translateY(10px)" },
+          { opacity: 1, filter: "blur(0px)", transform: "translateY(0)" },
+        ],
+        { duration: dur, delay: delay + i * STEP, easing: ease, fill: "backwards" }
+      )
+    })
+  }
+
+  const whenFontsReady = (fn) => {
+    if (root.classList.contains("fonts-ready")) return fn()
+    const mo = new MutationObserver(() => {
+      if (root.classList.contains("fonts-ready")) {
+        mo.disconnect()
+        fn()
+      }
+    })
+    mo.observe(root, { attributes: true, attributeFilter: ["class"] })
+  }
+
+  document.querySelectorAll(".hero h1, .page-header h1").forEach((h) => {
+    const words = split(h)
+    if (!words.length) return
+    const delay = root.classList.contains("vt-arrival") ? 360 : 0
+    whenFontsReady(() => play(h, words, delay))
+  })
+
+  const titles = Array.from(document.querySelectorAll(".section-title"))
+  if (!titles.length || !("IntersectionObserver" in window)) return
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        io.unobserve(entry.target)
+        play(entry.target, entry.target._rbWords, 0)
+      })
+    },
+    { threshold: 0.15 }
+  )
+  titles.forEach((t) => {
+    t._rbWords = split(t)
+    if (t._rbWords.length) io.observe(t)
+  })
+}
+
+// Scroll reveal (AnimatedContent/FadeContent): one observer, reveal once.
+function setupScrollReveal() {
+  const targets = []
+  const seen = new Set()
+  const add = (el, index) => {
+    if (seen.has(el)) return
+    seen.add(el)
+    if (index) el.style.setProperty("--rb-i", Math.min(index, 5))
+    targets.push(el)
+  }
+  document.querySelectorAll(".section-header, .timeline-item, .target-item, .benefit-item, .faq-item, .cta-content").forEach((el) => add(el, 0))
+  const grids = new Set()
+  document.querySelectorAll(RB_CARDS).forEach((card) => card.parentElement && grids.add(card.parentElement))
+  grids.forEach((grid) => Array.from(grid.children).forEach((child, i) => add(child, i)))
+  document.querySelectorAll(".contact-grid").forEach((grid) => Array.from(grid.children).forEach((child, i) => add(child, i)))
+  if (!targets.length) return
+
+  const hashTarget = () => {
+    const id = decodeURIComponent(location.hash.slice(1))
+    return id ? document.getElementById(id) : null
+  }
+  const reveal = (el) => el.classList.add("rb-in")
+  const revealHash = () => {
+    const h = hashTarget()
+    if (!h) return
+    targets.forEach((t) => {
+      if (t.contains(h) || h.contains(t)) reveal(t)
+    })
+  }
+
+  if (!motionOK() || !("IntersectionObserver" in window)) {
+    targets.forEach(reveal)
+    return
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        io.unobserve(entry.target)
+        reveal(entry.target)
+      })
+    },
+    { threshold: 0.15 }
+  )
+  targets.forEach((t) => {
+    t.classList.add("rb-reveal")
+    io.observe(t)
+  })
+  revealHash()
+  window.addEventListener("hashchange", revealHash)
+}
+
+// SpotlightCard: a radial ink glow follows the pointer inside each card.
+// The cards' ::after already carries the hover shadow, so the glow is an
+// injected span. Fine pointers only.
+function setupSpotlightCards() {
+  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return
+  const cards = document.querySelectorAll(RB_CARDS)
+  if (!cards.length) return
+  cards.forEach((card) => {
+    const glow = document.createElement("span")
+    glow.className = "rb-spotlight"
+    glow.setAttribute("aria-hidden", "true")
+    card.insertBefore(glow, card.firstChild)
+    card.classList.add("rb-spot")
+  })
+
+  let raf = 0
+  let last = null
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      last = e
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        const card = last.target.closest && last.target.closest(".rb-spot")
+        if (!card) return
+        const r = card.getBoundingClientRect()
+        card.style.setProperty("--rb-x", last.clientX - r.left + "px")
+        card.style.setProperty("--rb-y", last.clientY - r.top + "px")
+      })
+    },
+    { passive: true }
+  )
+}
+
+// CountUp: the number inside [data-countup] counts from 0 once in view. The
+// real value stays in the HTML (JS off and reduced motion show it as is).
+function setupCountUp() {
+  const els = document.querySelectorAll("[data-countup]")
+  if (!els.length || !motionOK() || !("IntersectionObserver" in window)) return
+
+  const run = (el, m) => {
+    const prefix = m[1]
+    const raw = m[2]
+    const suffix = m[3]
+    const target = parseFloat(raw.replace(/,/g, ""))
+    const decimals = (raw.split(".")[1] || "").length
+    const fmt = new Intl.NumberFormat(undefined, {
+      useGrouping: raw.indexOf(",") !== -1,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })
+    const start = performance.now()
+    const D = 1200
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / D)
+      const eased = 1 - Math.pow(1 - p, 3)
+      el.textContent = prefix + fmt.format(target * eased) + suffix
+      if (p < 1) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        io.unobserve(entry.target)
+        const m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)([\s\S]*)$/.exec(entry.target.textContent.trim())
+        if (m) run(entry.target, m)
+      })
+    },
+    { threshold: 0.5 }
+  )
+  els.forEach((el) => {
+    // Hold the width so the surrounding text does not reflow while counting
+    el.style.display = "inline-block"
+    el.style.minWidth = el.getBoundingClientRect().width + "px"
+    io.observe(el)
+  })
 }
 
 // Website Initialization
@@ -683,8 +935,9 @@ function showPage(page) {
 }
 
 function setupAnimations() {
-  // Motion lives in CSS: the hero enters once on load, cards answer hover.
-  // No scroll-triggered fade-ins (tasteskill: content never waits on scroll).
+  // Motion lives in CSS and the React Bits ports above: the hero enters once
+  // on load, cards answer hover, and scroll reveals are handled by
+  // setupScrollReveal (calm, once per element, off under reduced motion).
 }
 
 function setupAccessibility() {

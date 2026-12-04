@@ -3222,8 +3222,9 @@ a {
   margin-bottom: 0;
 }
 
-/* The one entrance: the hero rises once on load */
-.hero-content > * {
+/* The one entrance: the hero rises once on load (the h1 enters word by
+   word through setupBlurText instead) */
+.hero-content > :not(h1) {
   animation: emm-rise 900ms var(--ease-out) both;
 }
 
@@ -3581,11 +3582,17 @@ a {
 }
 
 /* ==========================================================================
-   Motion rules — applied 2026-11-25 (quick 261125-mot)
+   Motion rules — applied 2026-11-25 (quick 261125-mot), amended 2026-12-04
+   (quick 261204-wpd)
    1 stagger list rows · 2 dropdowns in 250ms · 3 shorter exits · 4 popovers
    start at 0.95 · 5 squash & stretch on press · 6 anticipation · 7 follow-
    through · 8 move in arcs · 9 ease-in-out for on-screen moves · 10 no
    bounce (no curve overshoots 1).
+   Overturned on 2026-12-04, deliberately, for the React Bits ports:
+   (a) scroll reveals are allowed (calm, once per element, never gating
+   content), (b) filter: blur may animate (BlurText words only), (c) the
+   home hero gets a coloured aurora canvas. Everything else stays: tokens,
+   no bounce, reduced motion, and a complete page with JS off.
    ========================================================================== */
 
 :root {
@@ -4023,4 +4030,86 @@ h2 em {
 .corporate-service-icon,
 .corporate-service-icon i {
   color: var(--ink);
+}
+
+/* ==========================================================================
+   React Bits ports (quick 261204-wpd)
+   BlurText, scroll reveal, SpotlightCard and the SoftAurora hero. JS adds
+   the classes that start each effect; every hidden start state is scoped to
+   .js-motion inside prefers-reduced-motion: no-preference, so the page is
+   complete with JS off or with reduced motion.
+   ========================================================================== */
+
+.rb-word {
+  display: inline-block;
+  white-space: pre;
+}
+
+@keyframes rb-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@keyframes rb-unhide {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero h1 stays hidden until setupBlurText splits it; the keyframe
+     un-hides it after 2.5s if the script never runs. */
+  .js-motion .hero h1:not(.rb-split) {
+    opacity: 0;
+    animation: rb-unhide 1ms 2500ms forwards;
+  }
+
+  .js-motion .rb-split:not(.rb-go) .rb-word {
+    opacity: 0;
+  }
+
+  .js-motion .rb-reveal:not(.rb-in) {
+    opacity: 0;
+  }
+
+  /* backwards fill only: later hover transforms on the cards still apply */
+  .js-motion .rb-reveal.rb-in {
+    animation: rb-reveal var(--dur-enter) var(--ease-enter) calc(var(--rb-i, 0) * 60ms) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-reveal,
+  .rb-reveal.rb-in,
+  .rb-word {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
+
+/* SpotlightCard: the span sits behind the card content (z-index -1 inside
+   the card's own stacking context), so layout is untouched. */
+.rb-spot {
+  isolation: isolate;
+}
+
+.rb-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--rb-x, 50%) var(--rb-y, 50%),
+    color-mix(in srgb, var(--ink) 9%, transparent),
+    transparent 70%
+  );
+  transition: opacity var(--dur-enter) var(--ease-enter);
+}
+
+.rb-spot:hover > .rb-spotlight {
+  opacity: 1;
 }
