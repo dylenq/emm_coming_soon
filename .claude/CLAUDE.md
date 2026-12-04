@@ -101,8 +101,6 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 - HTML: 2-space indent, `<meta>` tags self-closed with ` />`.
 - CSS: 2-space indent, one declaration per line, section comments like `/* Reset and Base Styles */`.
 
-## Import Organization
-
 ## Error Handling
 
 - Validation functions return `{ error }` or `{ value }` rather than throwing (`booking-api/contact.js`); routes translate to `res.status(400).json({ error })`.
@@ -125,17 +123,18 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 - Each file starts with a one-line purpose comment.
 - No JSDoc/TSDoc anywhere.
 
-## Function Design
-
-## Module Design
-
 ## Site-Wide Conventions
 
 - Timezone is fixed `Asia/Colombo` (+05:30); always pass `timeZone: 'Asia/Colombo'` when formatting dates (`js/booking.js`, `booking-api/mailer.js`).
 - Currency is LKR; amounts formatted via `fmtAmount` (2 dp) for PayHere.
 - Nav and footer are duplicated into every page; edit `_partials/nav.html` / `_partials/footer.html` then run `python3 _partials/sync.py`. Never hand-edit nav/footer in individual pages.
-- After editing `css/styles.css` or `js/script.js`, regenerate minified files: `npx csso css/styles.css -o css/styles.min.css` and `npx terser js/script.js -c -m -o js/script.min.js` (per `AUDIT.md`); pages reference the `.min` files.
+- After editing `css/styles.css` or `js/script.js`, regenerate minified files: `npx csso-cli css/styles.css -o css/styles.min.css` (the `csso` package has no bin) and `npx terser js/script.js -c -m -o js/script.min.js` (per `AUDIT.md`); pages reference the `.min` files.
 - Accessibility: pages include a `.skip-link`, ARIA attributes (`aria-expanded`, `role="radio"`/`aria-checked`), and `prefers-reduced-motion` CSS. Keep these on new UI.
+- Partner ribbons (`index.html`, `about.html`, `gallery.html`) hold one `ul.partners-list`; `setupLogoLoop()` in `js/script.js` clones it and runs the loop (`data-speed` px/s, `data-direction`). Never duplicate the logos in HTML.
+- React Bits ports (vanilla, no deps): `setupBlurText`, `setupScrollReveal`, `setupSpotlightCards`, `setupCountUp` in `js/script.js` attach by selector, so pages need no markup beyond `data-countup` on a counted number (real value stays in the HTML). Add new cards or reveal targets to `RB_CARDS` / the selector lists in `setupScrollReveal`.
+- SoftAurora hero is index-only: `js/aurora.js` (unminified, referenced by `index.html` alone) injects `canvas.hero-aurora` and `.has-aurora` on `.hero`; a `--paper` scrim (`.hero.has-aurora::before`) keeps hero text AA. Plain hero without WebGL2/JS.
+- Hidden start states (`.rb-reveal`, `.rb-word`, hero h1, aurora fade) exist only under `.js-motion` inside `prefers-reduced-motion: no-preference`; JS adds the classes that start effects. The page must stay complete with JS off or reduced motion.
+- Motion rules overturned 2026-12-04 (see CSS comment): scroll reveals allowed, `filter: blur` may animate (BlurText words only), the home hero has a coloured aurora. No bounce, `--ease-*`/`--dur-*` tokens still apply.
 - Contact form uses a hidden `website` honeypot field checked in `booking-api/server.js`.
 - API and site share one origin; client `API` base is `""` (relative `/api/...`).
 
@@ -144,12 +143,6 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 <!-- GSD:architecture-start source:ARCHITECTURE.md -->
 
 ## Architecture
-
-## System Overview
-
-```text
-
-```
 
 ## Component Responsibilities
 
@@ -191,8 +184,6 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 
 ## Data Flow
 
-### Primary Request Path: Paid booking
-
 ### Contact form flow
 
 - Server: SQLite `bookings` row status machine: `pending` -> `paid` | `failed` | `expired` | `conflict`. Expiry is lazy via `releaseExpired()` on slot queries.
@@ -222,27 +213,16 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 - **Vercel deploy has no API:** relative `/api/*` calls 404 there.
 - **Circular imports:** None detected.
 
-## Anti-Patterns
-
-### Editing nav/footer in individual pages
-
-### Editing only the source JS/CSS
-
 ## Error Handling
 
 - 400 invalid input, 409 slot taken, 429 rate limited, 502 upstream (calendar/SMTP) failure, 500 internal.
 - Post-payment failures (calendar/email) are logged only (`console.error`) after the 200 reply to PayHere.
 - Frontend `api()` helper in `js/booking.js` throws `Error(body.error)`; UI shows text in `#bk-error`.
 
-## Cross-Cutting Concerns
-
 <!-- GSD:architecture-end -->
 
 <!-- GSD:skills-start source:skills/ -->
 
-## Project Skills
-
-No project skills found. Add skills to any of: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, `.github/skills/`, or `.codex/skills/` with a `SKILL.md` index file.
 <!-- GSD:skills-end -->
 
 <!-- GSD:workflow-start source:GSD defaults -->
@@ -261,8 +241,4 @@ Do not make direct repo edits outside a GSD workflow unless the user explicitly 
 
 <!-- GSD:profile-start -->
 
-## Developer Profile
-
-> Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
-> This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
