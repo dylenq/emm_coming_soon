@@ -2694,7 +2694,7 @@ textarea:focus {
   will-change: transform;
 }
 
-.partners-ribbon.is-looping /* Margin, not flex gap, so one list's width includes its trailing gap and
+/* Margin, not flex gap, so one list's width includes its trailing gap and
    the loop period is exact. */
 .partners-list {
   display: flex;
