@@ -134,7 +134,7 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 - React Bits ports (vanilla, no deps): `setupBlurText`, `setupScrollReveal`, `setupSpotlightCards`, `setupCountUp` in `js/script.js` attach by selector, so pages need no markup beyond `data-countup` on a counted number (real value stays in the HTML). Add new cards or reveal targets to `RB_CARDS` / the selector lists in `setupScrollReveal`.
 - SoftAurora hero is index-only: `js/aurora.js` (unminified, referenced by `index.html` alone) injects `canvas.hero-aurora` and `.has-aurora` on `.hero`; a `--paper` scrim (`.hero.has-aurora::before`) keeps hero text AA. Plain hero without WebGL2/JS.
 - Hidden start states (`.rb-reveal`, `.rb-word`, hero h1, aurora fade) exist only under `.js-motion` inside `prefers-reduced-motion: no-preference`; JS adds the classes that start effects. The page must stay complete with JS off or reduced motion.
-- Motion rules overturned 2026-12-04 (see CSS comment): scroll reveals allowed, `filter: blur` may animate (BlurText words only), the home hero has a coloured aurora. No bounce, `--ease-*`/`--dur-*` tokens still apply.
+- Motion rules overturned 2026-12-04 (see CSS comment): scroll reveals allowed, `filter: blur` may animate (BlurText words only), the home hero has an aurora in two greys (colour was tried and dropped 2026-12-05; the site stays monochrome). No bounce, `--ease-*`/`--dur-*` tokens still apply.
 - Contact form uses a hidden `website` honeypot field checked in `booking-api/server.js`.
 - API and site share one origin; client `API` base is `""` (relative `/api/...`).
 

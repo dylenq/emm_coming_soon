@@ -1,5 +1,5 @@
 // SoftAurora hero canvas: dependency-free WebGL2 port of the React Bits
-// SoftAurora shader (sage + sand). Loaded by index.html only. Without WebGL2
+// SoftAurora shader (two greys). Loaded by index.html only. Without WebGL2
 // (or JS) the hero stays plain; under reduced motion it draws one static
 // frame; the loop pauses off-screen and while the tab is hidden.
 ;(function () {
@@ -239,8 +239,8 @@
       return parseInt(hex.slice(n, n + 2), 16) / 255
     })
   }
-  var SAGE = rgb("#7fb7a6")
-  var SAND = rgb("#e9d8b4")
+  var GREY_A = rgb("#8f8f8f")
+  var GREY_B = rgb("#d6d6d6")
 
   var reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
   var darkQuery = window.matchMedia("(prefers-color-scheme: dark)")
@@ -285,8 +285,8 @@
     gl.uniform1f(U.uHue, flow)
     gl.uniform1f(U.uScale, 1.5)
     gl.uniform1f(U.uBrightness, look.brightness)
-    gl.uniform3f(U.uColor1, SAGE[0], SAGE[1], SAGE[2])
-    gl.uniform3f(U.uColor2, SAND[0], SAND[1], SAND[2])
+    gl.uniform3f(U.uColor1, GREY_A[0], GREY_A[1], GREY_A[2])
+    gl.uniform3f(U.uColor2, GREY_B[0], GREY_B[1], GREY_B[2])
     gl.uniform1f(U.uNoiseFreq, 2.5)
     gl.uniform1f(U.uNoiseAmp, 1)
     gl.uniform1f(U.uBandHeight, 0.2)

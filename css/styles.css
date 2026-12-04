@@ -3591,7 +3591,7 @@ a {
    Overturned on 2026-12-04, deliberately, for the React Bits ports:
    (a) scroll reveals are allowed (calm, once per element, never gating
    content), (b) filter: blur may animate (BlurText words only), (c) the
-   home hero gets a coloured aurora canvas. Everything else stays: tokens,
+   home hero gets a grey aurora canvas (the site stays monochrome). Everything else stays: tokens,
    no bounce, reduced motion, and a complete page with JS off.
    ========================================================================== */
 
