@@ -4,10 +4,10 @@ current_phase: 5
 current_phase_name: Launch
 status: verifying
 stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-12-04T17:02:23.470Z"
-last_activity: 2026-11-25
+last_updated: "2026-12-04T18:16:09.528Z"
+last_activity: 2026-12-04
 last_activity_desc: Phase 5 execution started
-state_head: 5ddf7f1c24941019afd197f868b5b691e1d254dd
+state_head: b388bb36932b89b07c634f509172f4b6a4c33231
 progress:
   total_phases: 5
   completed_phases: 1
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-18)
 Phase: 5 (Launch) — EXECUTING
 Plan: 2 of 2
 Status: Phase complete — ready for verification
-Last activity: 2026-12-04 - Completed quick task 261204-v4f: Port React Bits LogoLoop behaviour to the partner ribbons in vanilla JS
+Last activity: 2026-12-04 - Completed quick task 261204-wpd: Port React Bits components to vanilla JS site-wide (BlurText, scroll reveal, SpotlightCard, CountUp, SoftAurora hero)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -131,6 +131,7 @@ None yet.
 | 261125-mhf | Mobile hero fills the first screen | 2026-11-25 | 364876c | [261125-mhf](./quick/261125-mhf-mobile-hero-first-screen/) |
 | 261125-ctr | Contrast pass | 2026-11-25 | 00599f5 | [261125-ctr](./quick/261125-ctr-contrast-pass/) |
 | 261204-v4f | Port React Bits LogoLoop behaviour to the partner ribbons in vanilla JS | 2026-12-04 | 5ddf7f1 | [261204-v4f-port-react-bits-logoloop-behaviour-to-th](./quick/261204-v4f-port-react-bits-logoloop-behaviour-to-th/) |
+| 261204-wpd | Port React Bits components to vanilla JS site-wide (BlurText, scroll reveal, SpotlightCard, CountUp, SoftAurora hero) | 2026-12-04 | b388bb3 | [261204-wpd-port-react-bits-components-to-vanilla-js](./quick/261204-wpd-port-react-bits-components-to-vanilla-js/) |
 
 ## Deferred Items
 
