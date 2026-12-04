@@ -181,16 +181,94 @@ try {
         check(`${tag} no console or page errors`, errors.length === 0, errors.join(" | ").slice(0, 200))
         check(`${tag} all ${info.revs} .rb-reveal revealed to opacity 1`, info.revs > 0 && info.notIn === 0 && info.notOpaque === 0, `(not in ${info.notIn}, not opaque ${info.notOpaque})`)
         const base0 = baselineText[p] || []
-        const labelOk = info.heads.length === base0.length && info.heads.every((h, i) => h.split && h.label === base0[i] && h.text === base0[i])
-        check(`${tag} headings keep full text in aria-label`, labelOk, labelOk ? "" : JSON.stringify(info.heads.map((h) => h.label)).slice(0, 160))
+        // After the entrance each heading is restored: own markup, no stale aria-label
+        const labelOk = info.heads.length === base0.length && info.heads.every((h, i) => !h.split && h.label === null && h.words === 0 && h.text === base0[i])
+        check(`${tag} headings restored to their own text, no leftover aria-label`, labelOk, labelOk ? "" : JSON.stringify(info.heads.map((h) => [h.split, h.label, h.words])).slice(0, 160))
         const sectionTitlesPlayed = info.heads.every((h) => h.wordsHidden === 0)
         check(`${tag} all heading words visible after scroll`, sectionTitlesPlayed)
-        if (p === "index") check(`${tag} hero <em> survives with its words`, info.em === 1 && info.em3 === 3, `(em ${info.em}, words ${info.em3})`)
+        if (p === "index") check(`${tag} hero <em> survives`, info.em === 1, `(em ${info.em})`)
         check(`${tag} no horizontal overflow`, info.sw <= info.iw, `(${info.sw} <= ${info.iw})`)
         await page.close()
       }
       await ctx.close()
     }
+  }
+
+  // ---- (a2) paths a direct load never takes ----
+  {
+    const ctx = await browser.newContext({ viewport: VIEWPORTS[0] })
+    // mid-entrance: the split heading carries its text in aria-label
+    let page = await ctx.newPage()
+    await page.goto(`${base}/about.html`)
+    const mid = await page.evaluate(() => {
+      const h = document.querySelector(".page-header h1")
+      return { label: h.getAttribute("aria-label"), words: h.querySelectorAll(".rb-word[aria-hidden=true]").length, text: h.textContent.replace(/\s+/g, " ").trim() }
+    })
+    check("about h1 mid-entrance: aria-label equals text, words aria-hidden", mid.words > 0 && mid.label === mid.text, JSON.stringify(mid))
+    await page.close()
+
+    // the hero h1 must not blink out when its entrance ends and the markup is restored
+    page = await ctx.newPage()
+    await page.goto(`${base}/index.html`)
+    await sleep(700)
+    const blink = await page.evaluate(async () => {
+      const h = document.querySelector(".hero h1")
+      let min = 1
+      const t0 = performance.now()
+      while (performance.now() - t0 < 3500) {
+        if (!h.querySelector(".rb-word")) min = Math.min(min, parseFloat(getComputedStyle(h).opacity))
+        await new Promise((r) => requestAnimationFrame(r))
+      }
+      return { min, restored: !h.querySelector(".rb-word") }
+    })
+    check("index hero h1 stays visible after its entrance is restored", blink.restored && blink.min === 1, JSON.stringify(blink))
+    await page.close()
+
+    // internal navigation (the .vt-arrival path)
+    page = await ctx.newPage()
+    const errors = []
+    watch(page, errors)
+    await page.goto(`${base}/index.html`)
+    await sleep(1500)
+    await Promise.all([page.waitForURL(/about\.html/), page.click('.nav-menu a[href="about.html"]')])
+    const arrived = await page.evaluate(() => document.documentElement.classList.contains("vt-arrival"))
+    await sleep(2500)
+    const nav = await page.evaluate(() => {
+      const vis = (e) => getComputedStyle(e).opacity === "1"
+      const h = document.querySelector(".page-header h1")
+      const inView = [...document.querySelectorAll(".rb-reveal")].filter((e) => {
+        const r = e.getBoundingClientRect()
+        return r.top < innerHeight * 0.8 && r.bottom > 0
+      })
+      return { h: vis(h) && h.querySelectorAll(".rb-word").length === 0 && !h.hasAttribute("aria-label"), inView: inView.length, hidden: inView.filter((e) => !vis(e)).length }
+    })
+    check("nav click index -> about: arrives via .vt-arrival", arrived)
+    check("nav click index -> about: h1 visible and restored, in-view reveals shown, no errors", nav.h && nav.hidden === 0 && errors.length === 0, JSON.stringify(nav) + errors.join("|").slice(0, 120))
+    await page.close()
+
+    // script.min.js fails to load while the inline head script still runs
+    page = await ctx.newPage()
+    await page.route(/script\.min\.js/, (r) => r.abort())
+    await page.goto(`${base}/index.html`)
+    await sleep(3200)
+    const dead = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("main *, section *")].filter((e) => e.tagName !== "CANVAS" && e.offsetParent !== null)
+      return all.filter((e) => getComputedStyle(e).opacity === "0").map((e) => e.tagName + "." + e.className).slice(0, 5)
+    })
+    check("index with script.min.js blocked: nothing left at opacity 0", dead.length === 0, dead.join(", "))
+    await page.close()
+
+    // booking status page: its polled h1 is never split
+    page = await ctx.newPage()
+    await page.goto(`${base}/booking-confirmed.html?id=x`)
+    await sleep(1500)
+    const bk = await page.evaluate(() => {
+      const h = document.querySelector("h1")
+      return { label: h.getAttribute("aria-label"), words: h.querySelectorAll(".rb-word").length, op: getComputedStyle(h).opacity }
+    })
+    check("booking-confirmed h1 is not split and has no aria-label", bk.label === null && bk.words === 0 && bk.op === "1", JSON.stringify(bk))
+    await page.close()
+    await ctx.close()
   }
 
   // ---- (b) reduced motion ----
