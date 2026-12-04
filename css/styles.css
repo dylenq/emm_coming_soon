@@ -2675,6 +2675,16 @@ textarea:focus {
 .partners-ribbon-inner {
   width: 100%;
   overflow-x: auto;
+  /* Room for the hover scale, which the clipped row would otherwise crop */
+  padding: var(--space-xs) 0;
+  margin: calc(var(--space-xs) * -1) 0;
+}
+
+/* JS is about to take over: no scrollbar flash before the loop starts */
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion .partners-ribbon-inner {
+    overflow: hidden;
+  }
 }
 
 /* The loop engine (setupLogoLoop) adds .is-looping; without it the single
