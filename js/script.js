@@ -203,6 +203,13 @@ function readMs(name, fallback) {
 // BlurText: headings enter word by word (opacity, blur, translateY). Nested
 // elements such as the hero <em> keep their markup; the heading carries the
 // full text in aria-label and the word spans are aria-hidden.
+// After a page zoom the first screen is shown as it is: the zoom is the
+// entrance, so nothing above the fold animates a second time.
+function settledOnArrival(el) {
+  if (!document.documentElement.classList.contains("vt-arrival")) return false
+  return el.getBoundingClientRect().top < window.innerHeight
+}
+
 function setupBlurText() {
   if (!motionOK()) return
   const root = document.documentElement
@@ -283,7 +290,7 @@ function setupBlurText() {
   // Booking status pages rewrite their h1 while polling: leave it alone
   const live = document.getElementById("bk-msg")
   document.querySelectorAll(".hero h1, .page-header h1").forEach((h) => {
-    if (live) return
+    if (live || settledOnArrival(h)) return
     const words = split(h)
     if (!words.length) return
     const delay = root.classList.contains("vt-arrival") ? 360 : 0
@@ -303,6 +310,7 @@ function setupBlurText() {
     { threshold: 0.15 }
   )
   titles.forEach((t) => {
+    if (settledOnArrival(t)) return
     t._rbWords = split(t)
     if (t._rbWords.length) io.observe(t)
   })
@@ -354,6 +362,7 @@ function setupScrollReveal() {
     { threshold: 0.15 }
   )
   targets.forEach((t) => {
+    if (settledOnArrival(t)) return
     t.classList.add("rb-reveal")
     io.observe(t)
   })

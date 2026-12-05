@@ -232,6 +232,13 @@ try {
     await sleep(1500)
     await Promise.all([page.waitForURL(/about\.html/), page.click('.nav-menu a[href="about.html"]')])
     const arrived = await page.evaluate(() => document.documentElement.classList.contains("vt-arrival"))
+    // straight after arriving: the first screen is already complete, nothing hidden or split
+    const early = await page.evaluate(() => {
+      const h = document.querySelector(".page-header h1")
+      const above = [...document.querySelectorAll("main *, section *")].filter((e) => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.height > 0 && !e.classList.contains("rb-spotlight") })
+      return { h: getComputedStyle(h).opacity === "1" && !h.querySelector(".rb-word"), hidden: above.filter((e) => getComputedStyle(e).opacity === "0").length, revealsAbove: above.filter((e) => e.classList.contains("rb-reveal")).length }
+    })
+    check("nav click index -> about: first screen complete on arrival, no entrance replayed", early.h && early.hidden === 0 && early.revealsAbove === 0, JSON.stringify(early))
     await sleep(2500)
     const nav = await page.evaluate(() => {
       const vis = (e) => getComputedStyle(e).opacity === "1"
@@ -244,6 +251,18 @@ try {
     })
     check("nav click index -> about: arrives via .vt-arrival", arrived)
     check("nav click index -> about: h1 visible and restored, in-view reveals shown, no errors", nav.h && nav.hidden === 0 && errors.length === 0, JSON.stringify(nav) + errors.join("|").slice(0, 120))
+    // back to the home page by click: heading and aurora are there at once
+    await Promise.all([page.waitForURL(/index\.html/), page.click('.nav-menu a[href="index.html"]')])
+    const home = await page.evaluate(() => {
+      const h = document.querySelector(".hero h1"), c = document.querySelector("canvas.hero-aurora")
+      return { h: getComputedStyle(h).opacity, words: h.querySelectorAll(".rb-word").length, canvas: c ? getComputedStyle(c).opacity : null }
+    })
+    check("nav click about -> index: hero heading and aurora present on arrival", home.h === "1" && home.words === 0 && home.canvas === "1", JSON.stringify(home))
+    await sleep(1500)
+    const f1 = await page.evaluate(() => +document.querySelector("canvas.hero-aurora").dataset.frames)
+    await sleep(500)
+    const f2 = await page.evaluate(() => +document.querySelector("canvas.hero-aurora").dataset.frames)
+    check("nav click about -> index: aurora loop runs after the zoom", f2 > f1, `(${f1} -> ${f2})`)
     await page.close()
 
     // script.min.js fails to load while the inline head script still runs

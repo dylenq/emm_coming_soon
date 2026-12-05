@@ -245,7 +245,10 @@
   var reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
   var darkQuery = window.matchMedia("(prefers-color-scheme: dark)")
   var flow = 0
-  var opening = reduceQuery.matches ? 1 : 0
+  // After a page zoom the aurora is simply there: no intro, no fade, and the
+  // loop waits for the zoom to finish so the two never compete for frames.
+  var arrived = document.documentElement.classList.contains("vt-arrival")
+  var opening = arrived ? 1 : reduceQuery.matches ? 1 : 0
   var raf = 0
   var last = 0
   var onScreen = true
@@ -377,5 +380,10 @@
   darkQuery.addEventListener("change", function () {
     if (!raf) draw()
   })
-  sync()
+  if (arrived && !reduceQuery.matches) {
+    draw()
+    setTimeout(sync, 500)
+  } else {
+    sync()
+  }
 })()
