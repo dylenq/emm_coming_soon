@@ -1,5 +1,5 @@
 // SoftAurora hero canvas: dependency-free WebGL2 port of the React Bits
-// SoftAurora shader (two greys). Loaded by index.html only. Without WebGL2
+// SoftAurora shader (monochrome, very faint). Loaded by index.html only. Without WebGL2
 // (or JS) the hero stays plain; under reduced motion it draws one static
 // frame; the loop pauses off-screen and while the tab is hidden.
 ;(function () {
@@ -120,8 +120,10 @@
     "    freq *= 2.0;",
     "  }",
     "",
-    "  float yBand = uv.y * 10.0 - (uBandHeight + bend) * 10.0;",
-    "  return 0.3 * max(exp(uBandSpread * (1.0 - 1.1 * uIntro.y * abs(noiseVal * uIntro.z + yBand))), 0.0);",
+    "  // Rounded distance and a wide band: the original abs() leaves a bright ridge line",
+    "  float yBand = (uv.y - uBandHeight - bend) * 4.0;",
+    "  float d = noiseVal * uIntro.z + yBand;",
+    "  return 0.3 * exp(uBandSpread * (1.0 - 1.1 * uIntro.y * (sqrt(d * d + 1.0) - 1.0)));",
     "}",
     "",
     "vec2 turn(vec2 p, vec2 center) {",
@@ -162,37 +164,25 @@
     "  col += 0.99 * glow2 * gradient2 * uColor2;",
     "  col *= uBrightness;",
     "",
-    "  float grain = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;",
-    "  if (uLightMode > 0.5) {",
-    "    float energy = max(col.r, max(col.g, col.b));",
-    "    vec3 hue = clamp(col / max(energy, 1e-4), 0.0, 1.0);",
-    "    vec3 average = (glow1 * uColor1 + glow2 * uColor2) / max(glow1 + glow2, 1e-4);",
-    "    float top = max(average.r, max(average.g, average.b));",
-    "    float spread = top - min(average.r, min(average.g, average.b));",
-    "    float core = smoothstep(0.55, 1.6, energy);",
-    "    float depth = 1.25 + 0.45 * core;",
-    "    vec3 tint = mix(average * 0.82, pow(average / max(top, 1e-4), vec3(depth + 0.6)), smoothstep(0.04, 0.2, spread));",
-    "    float vivid = smoothstep(0.12, 0.55, 1.0 - min(hue.r, min(hue.g, hue.b))) * smoothstep(0.04, 0.2, spread);",
-    "    vec3 ink = mix(tint, pow(hue, vec3(depth)), vivid) * mix(0.93, 0.8, core);",
-    "    float density = 0.88 * (1.0 - exp(-1.9 * pow(energy, 1.7)));",
-    "    density = clamp(density * uOpacity + grain, 0.0, 1.0);",
-    "    fragColor = vec4(ink * density, density);",
-    "  } else {",
-    "    // Keep the hue and cap the strength, so bright cores stay coloured instead of clipping to white",
-    "    float energy = max(col.r, max(col.g, col.b));",
-    "    vec3 hue = pow(clamp(col / max(energy, 1e-4), 0.0, 1.0), vec3(1.8));",
-    "    float alpha = 0.5 * (1.0 - exp(-1.3 * energy)) * uOpacity;",
-    "    fragColor = vec4(clamp(hue * alpha + grain, 0.0, alpha), alpha);",
-    "  }",
+    "  // A mist that rises from the bottom edge and is gone well before the nav",
+    "  float energy = max(col.r, max(col.g, col.b));",
+    "  float tint = uOpacity * (1.0 - exp(-1.3 * energy)) * (1.0 - smoothstep(0.0, 0.8, uv.y));",
+    "  // Black ink on paper, white on the dark ground, all strength in the alpha:",
+    "  // one rounding step, which the dither hides, so the faint ramp never bands",
+    "  vec2 cell = gl_FragCoord.xy;",
+    "  float n1 = fract(52.9829189 * fract(dot(cell, vec2(0.06711056, 0.00583715))));",
+    "  float n2 = fract(52.9829189 * fract(dot(cell + 47.0, vec2(0.00583715, 0.06711056))));",
+    "  tint = clamp(tint + step(0.002, tint) * (n1 + n2 - 1.0) / 255.0, 0.0, 1.0);",
+    "  fragColor = vec4(vec3(1.0 - uLightMode) * tint, tint);",
     "}",
   ].join("\n")
 
   var MAX_PULSES = 4
-  var SPEED = 0.6
+  var SPEED = 0.25
   // Per scheme: light mode inks onto paper, dark mode glows onto the dark ground
   var LOOKS = {
-    light: { opacity: 1, brightness: 1.35 },
-    dark: { opacity: 1, brightness: 1.3 },
+    light: { opacity: 0.085, brightness: 1.1 },
+    dark: { opacity: 0.095, brightness: 1.1 },
   }
   var STATIC_FLOW = 3.2
 
@@ -286,13 +276,13 @@
     gl.uniform2f(U.uResolution, canvas.width, canvas.height)
     gl.uniform1f(U.uFlow, flow)
     gl.uniform1f(U.uHue, flow)
-    gl.uniform1f(U.uScale, 1.5)
+    gl.uniform1f(U.uScale, 0.6)
     gl.uniform1f(U.uBrightness, look.brightness)
     gl.uniform3f(U.uColor1, GREY_A[0], GREY_A[1], GREY_A[2])
     gl.uniform3f(U.uColor2, GREY_B[0], GREY_B[1], GREY_B[2])
     gl.uniform1f(U.uNoiseFreq, 2.5)
-    gl.uniform1f(U.uNoiseAmp, 1)
-    gl.uniform1f(U.uBandHeight, 0.2)
+    gl.uniform1f(U.uNoiseAmp, 2.2)
+    gl.uniform1f(U.uBandHeight, 0.08)
     gl.uniform1f(U.uBandSpread, 1)
     gl.uniform1f(U.uOctaveDecay, 0.1)
     gl.uniform1f(U.uLayerOffset, 0.6)

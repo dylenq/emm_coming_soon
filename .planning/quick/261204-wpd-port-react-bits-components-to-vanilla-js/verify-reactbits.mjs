@@ -59,7 +59,7 @@ const lum = (r, g, b) => {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
 }
 
-// Worst-case contrast of hero text against the composed canvas + scrim:
+// Worst-case contrast of hero text against the composed canvas:
 // hide the text, screenshot the hero, then test every pixel behind each line.
 async function heroContrast(page) {
   await page.addStyleTag({ content: ".hero-content { visibility: hidden !important }" })
