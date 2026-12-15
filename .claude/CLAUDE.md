@@ -225,6 +225,12 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 
 <!-- GSD:skills-end -->
 
+## Deploying (CasaOS host)
+
+- Production is compose project `emm-website`, run from `/var/lib/casaos/apps/emm-website/docker-compose.yml` (env lives there, not in `.env`); it only uses the image `emm-website:latest`, so the `--build` command in `docs/LAUNCH.md` does not apply to it.
+- Steps: `git pull --ff-only` in `~/emm-website-src`, tag the current `latest` as `rollback-<date>`, build `emm-website:candidate`, stop, back up `bookings.db*` on the volume and to `~/emm-backups`, tag `candidate` as `latest`, `docker compose -p emm-website -f <that file> up -d`, then `node booking-api/smoke.js https://emm.yeetserver.org` and push a `release-YYYYMMDD-N` git tag.
+- Review environment: `~/emm-website-test` (`docker-compose.test.yml`, port 8094, own database, fake calendar, mail off). Deploy there first.
+
 <!-- GSD:workflow-start source:GSD defaults -->
 
 ## GSD Workflow Enforcement
