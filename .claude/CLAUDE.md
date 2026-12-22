@@ -225,6 +225,11 @@ The public website for Every Mind Matters, a Sri Lankan mental health and wellne
 
 <!-- GSD:skills-end -->
 
+## Analytics
+
+- Google Analytics is opt-in (`js/consent.js`, loaded from `_partials/footer.html`) and never loads on `booking-*` pages. `gtag("set", …)` must stay before `gtag("js", …)`, or the tag sends the real address, query included.
+- It counts only when the page's canonical host matches, so it follows `siteUrl` in `site.config.json`. `privacy.html` and `cookies.html` describe it; change them together. Bump `?v=` in the footer partial after editing the script.
+
 ## Deploying (CasaOS host)
 
 - Production is compose project `emm-website`, run from `/var/lib/casaos/apps/emm-website/docker-compose.yml` (env lives there, not in `.env`); it only uses the image `emm-website:latest`, so the `--build` command in `docs/LAUNCH.md` does not apply to it.

@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" />
     <script>(function(){var d=document.documentElement,r=function(){d.classList.add("fonts-ready")};d.classList.add("js-motion");try{var v=JSON.parse(sessionStorage.getItem("emm-vt"));if(v&&Date.now()-v.t<4000){d.style.setProperty("--vt-x",v.x+"%");d.style.setProperty("--vt-y",v.y+"%");d.classList.add("vt-arrival")}sessionStorage.removeItem("emm-vt")}catch(e){}setTimeout(r,900);document.addEventListener("DOMContentLoaded",function(){if(!document.fonts||!document.fonts.load)return r();Promise.all([document.fonts.load("400 1em \"Instrument Serif\""),document.fonts.load("italic 400 1em \"Instrument Serif\""),document.fonts.load("400 1em Geist")]).then(r,r)})})()</script>
-    <link rel="stylesheet" href="css/styles.min.css?v=20261215a" />
+    <link rel="stylesheet" href="css/styles.min.css?v=20261222a" />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
@@ -125,13 +125,13 @@
             <strong>Draft notice:</strong> This is a general cookie policy
             template describing this website's current technical behavior.
             It should be reviewed by qualified legal counsel before being
-            relied on as final, and updated if analytics, advertising, or
-            other tracking is added in future.
+            relied on as final, and updated if advertising or other
+            tracking is added in future.
           </p>
         </div>
 
         <div class="legal-content">
-          <p class="legal-meta">Last updated: September 2026</p>
+          <p class="legal-meta">Last updated: December 2026</p>
 
           <h2>What Are Cookies</h2>
           <p>
@@ -142,9 +142,14 @@
 
           <h2>How We Use Cookies</h2>
           <p>
-            This website does not currently set any tracking, analytics, or
-            advertising cookies. We do not use services like Google
-            Analytics or advertising pixels.
+            We use Google Analytics to count visits, but only if you press
+            Allow on the cookie notice. It then sets cookies whose names
+            start with <code>_ga</code>, which last up to two years, and
+            tells Google which pages you open on this website, including
+            pages about specific services. Until you press Allow, nothing is
+            requested from Google Analytics. We do not use advertising
+            cookies or pixels. Your choice itself is remembered in your
+            browser's local storage.
           </p>
 
           <h2>Third-Party Content</h2>
@@ -159,15 +164,16 @@
 
           <h2>Controlling Cookies</h2>
           <p>
-            Since this site does not set its own cookies, there is nothing
-            for you to opt out of at this time. You can still manage or
-            block all cookies through your browser settings, which may
-            affect how some third-party content displays.
+            You can change your mind at any time with "Cookie settings" at
+            the bottom of every page. Choosing "No thanks" stops Google
+            Analytics and deletes its cookies. You can also manage or block
+            all cookies through your browser settings, which may affect how
+            some third-party content displays.
           </p>
 
           <h2>Changes to This Policy</h2>
           <p>
-            If we introduce analytics, advertising, or other tracking
+            If we introduce advertising or other tracking
             technologies in the future, we will update this policy to
             describe what's used and how you can control it.
           </p>
@@ -248,10 +254,12 @@
               <a href="privacy.html">Privacy Policy</a>
               <a href="terms.html">Terms of Service</a>
               <a href="cookies.html">Cookie Policy</a>
+              <button type="button" data-consent-open hidden>Cookie settings</button>
             </div>
           </div>
         </div>
       </div>
+      <script src="js/consent.js?v=20261222a" defer></script>
     </footer>
 
     <script src="js/script.min.js?v=20261215a" defer></script>
